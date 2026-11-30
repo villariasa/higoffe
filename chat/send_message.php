@@ -19,10 +19,7 @@ $conversation = $conversationModel->getById($conversation_id);
 
 $user_id = (int) $_SESSION['user_id'];
 $role = $_SESSION['role'];
-$is_participant = $conversation && (
-    ($role === 'customer' && (int) $conversation['customer_user_id'] === $user_id)
-    || ($role === 'seller' && (int) $conversation['assigned_seller_user_id'] === $user_id)
-);
+$is_participant = $conversationModel->isParticipant($conversation, $user_id, $role);
 
 header("Content-Type: application/json");
 
@@ -40,9 +37,10 @@ if ($reply_to_message_id !== null) {
     }
 }
 
+$slot = $conversationModel->viewerSlot($conversation, $user_id, $role);
 $message_id = $messageModel->create($conversation_id, $user_id, $message_type, $body, null, $image_url, $reply_to_message_id);
 $conversationModel->touchLastMessageAt($conversation_id);
-$conversationModel->clearTyping($conversation_id, $role);
-$conversationModel->markRead($conversation_id, $role, $message_id);
+$conversationModel->clearTyping($conversation_id, $slot);
+$conversationModel->markRead($conversation_id, $slot, $message_id);
 
 echo json_encode(["success" => true, "message_id" => $message_id]);

@@ -29,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
 
 $is_own = $profile_user_id === $viewer_id;
 $is_following = !$is_own && $userFollowModel->isFollowing($viewer_id, $profile_user_id);
+$is_friends   = !$is_own && $userFollowModel->isMutual($viewer_id, $profile_user_id);
 $follower_count = $userFollowModel->countFollowers($profile_user_id);
 $following_count = $userFollowModel->countFollowing($profile_user_id);
 
@@ -48,7 +49,12 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="flex items-center gap-4">
         <?php render_avatar($profile_user['avatar_url'] ?? null, $profile_user['full_name'], 'w-16 h-16'); ?>
         <div class="min-w-0 flex-1">
-            <h1 class="truncate text-base font-black text-stone-900"><?= htmlspecialchars($profile_user['full_name'], ENT_QUOTES, 'UTF-8') ?></h1>
+            <h1 class="flex items-center gap-2 truncate text-base font-black text-stone-900">
+                <span class="truncate"><?= htmlspecialchars($profile_user['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                <?php if ($is_friends): ?>
+                    <span class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-accent">Friends</span>
+                <?php endif; ?>
+            </h1>
             <div class="mt-1 flex gap-4 text-[13px]">
                 <span><b><?= count($posts) ?></b> <span class="text-stone-500">posts</span></span>
                 <span><b><?= $follower_count ?></b> <span class="text-stone-500">followers</span></span>
@@ -68,12 +74,20 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php icon('logout', 'w-4 h-4'); ?> Log out
             </a>
         <?php else: ?>
-            <form method="post">
-                <input type="hidden" name="action" value="toggle_follow">
-                <button type="submit" class="w-full rounded-xl py-2 text-sm font-bold <?= $is_following ? 'border border-stone-300 text-stone-600' : 'bg-coffee text-white' ?>">
-                    <?= $is_following ? 'Following' : 'Follow' ?>
-                </button>
-            </form>
+            <div class="flex gap-2">
+                <form method="post" class="flex-1">
+                    <input type="hidden" name="action" value="toggle_follow">
+                    <button type="submit" class="w-full rounded-xl py-2 text-sm font-bold <?= $is_following ? 'border border-stone-300 text-stone-600' : 'bg-coffee text-white' ?>">
+                        <?= $is_friends ? 'Friends ✓' : ($is_following ? 'Following' : 'Follow') ?>
+                    </button>
+                </form>
+                <form method="post" action="/chat/start_peer.php" class="flex-1">
+                    <input type="hidden" name="target_user_id" value="<?= (int) $profile_user_id ?>">
+                    <button type="submit" class="w-full rounded-xl bg-accent py-2 text-sm font-bold text-white hover:opacity-95">
+                        Message
+                    </button>
+                </form>
+            </div>
         <?php endif; ?>
     </div>
 </div>

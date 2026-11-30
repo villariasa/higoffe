@@ -22,9 +22,9 @@ if (!$conversation) {
 
 $user_id = (int) $_SESSION['user_id'];
 $role = $_SESSION['role'];
+$is_peer = $conversation && ($conversation['conversation_type'] ?? 'cafe') === 'peer';
 
-$is_participant = ($role === 'customer' && (int) $conversation['customer_user_id'] === $user_id)
-    || ($role === 'seller' && (int) $conversation['assigned_seller_user_id'] === $user_id);
+$is_participant = $conversationModel->isParticipant($conversation, $user_id, $role);
 
 if (!$is_participant) {
     header("Location: /index.php");
@@ -65,11 +65,23 @@ $my_name   = $me['full_name'] ?? 'You';
 $my_avatar = $me['avatar_url'] ?? null;
 
 $other_last_active_at = null;
-if ($role === 'customer') {
+$other_profile_url = null;
+if ($is_peer) {
+    $other_uid = ((int) $conversation['customer_user_id'] === $user_id)
+        ? (int) $conversation['peer_user_id']
+        : (int) $conversation['customer_user_id'];
+    $other = $userModel->getById($other_uid);
+    $other_name = $other['full_name'] ?? 'Friend';
+    $other_avatar = $other['avatar_url'] ?? null;
+    $other_last_active_at = $other['last_active_at'] ?? null;
+    $other_profile_url = '/profile/view.php?id=' . $other_uid;
+    $back = '/chat/inbox.php';
+} elseif ($role === 'customer') {
     $cafeModel    = new Cafe($pdo);
     $other        = $cafeModel->getById((int) $conversation['cafe_id']);
     $other_name   = $other['cafe_name'] ?? 'Café';
     $other_avatar = $other['logo_url'] ?? null;
+    $other_profile_url = '/cafes/view.php?id=' . (int) $conversation['cafe_id'];
     if (!empty($conversation['assigned_seller_user_id'])) {
         $seller_row = $userModel->getById((int) $conversation['assigned_seller_user_id']);
         $other_last_active_at = $seller_row['last_active_at'] ?? null;
@@ -80,6 +92,7 @@ if ($role === 'customer') {
     $other_name   = $other['full_name'] ?? 'Customer';
     $other_avatar = $other['avatar_url'] ?? null;
     $other_last_active_at = $other['last_active_at'] ?? null;
+    $other_profile_url = '/profile/view.php?id=' . (int) $conversation['customer_user_id'];
     $back = '/queue/index.php';
 }
 
@@ -111,14 +124,16 @@ require_once __DIR__ . '/../includes/header.php';
         <a href="<?= $back ?>" aria-label="Back" class="flex h-9 w-9 items-center justify-center rounded-full active:bg-stone-200">
             <?php icon('arrow-left', 'w-5 h-5 text-stone-700'); ?>
         </a>
-        <?php render_avatar($other_avatar, $other_name, 'w-8 h-8', $other_last_active_at); ?>
-        <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($other_name, ENT_QUOTES, 'UTF-8') ?></p>
-            <p class="text-[10px] uppercase tracking-wide text-stone-400"><?= htmlspecialchars($conversation['status'], ENT_QUOTES, 'UTF-8') ?></p>
-        </div>
-        <?php if ($role === 'customer'): ?>
+        <a href="<?= htmlspecialchars($other_profile_url ?? '#', ENT_QUOTES, 'UTF-8') ?>" class="flex min-w-0 flex-1 items-center gap-2">
+            <?php render_avatar($other_avatar, $other_name, 'w-8 h-8', $other_last_active_at); ?>
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($other_name, ENT_QUOTES, 'UTF-8') ?></p>
+                <p class="text-[10px] uppercase tracking-wide text-stone-400"><?= $is_peer ? 'Direct message' : htmlspecialchars($conversation['status'], ENT_QUOTES, 'UTF-8') ?></p>
+            </div>
+        </a>
+        <?php if (!$is_peer && $role === 'customer'): ?>
             <a href="/orders/create_order_card.php?conversation_id=<?= $conversation_id ?>" class="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white">+ Order</a>
-        <?php elseif ($role === 'seller' && $conversation['status'] === 'active'): ?>
+        <?php elseif (!$is_peer && $role === 'seller' && $conversation['status'] === 'active'): ?>
             <?php $active_order = $orderModel->getActiveForConversation($conversation_id); ?>
             <?php if ($active_order): ?>
                 <a href="/orders/view.php?id=<?= (int) $active_order['order_id'] ?>" class="shrink-0 rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-700">

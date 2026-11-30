@@ -43,8 +43,14 @@ function convUnreadCount(array $conv, string $role): int {
         <?php foreach ($list_conversations as $conv): ?>
             <?php
             $is_active_row = (int) $conv['conversation_id'] === (int) $active_conversation_id;
-            $row_name = $role === 'customer' ? $conv['cafe_name'] : $conv['customer_name'];
-            $row_avatar = $role === 'customer' ? ($conv['logo_url'] ?? null) : ($conv['customer_avatar_url'] ?? null);
+            $is_peer = ($conv['conversation_type'] ?? 'cafe') === 'peer';
+            if ($is_peer) {
+                $row_name   = $conv['peer_name'] ?? 'Friend';
+                $row_avatar = $conv['peer_avatar_url'] ?? null;
+            } else {
+                $row_name   = $role === 'customer' ? ($conv['cafe_name'] ?? 'Café') : ($conv['customer_name'] ?? 'Customer');
+                $row_avatar = $role === 'customer' ? ($conv['logo_url'] ?? null) : ($conv['customer_avatar_url'] ?? null);
+            }
             ?>
             <a href="/chat/conversation.php?id=<?= (int) $conv['conversation_id'] ?>"
                class="flex items-center gap-3 px-4 py-3 lg:rounded-xl lg:px-3 <?= $is_active_row ? 'bg-coffee/10 lg:bg-coffee/10' : 'bg-white active:bg-stone-50 lg:bg-transparent lg:hover:bg-cream' ?>">
@@ -54,9 +60,12 @@ function convUnreadCount(array $conv, string $role): int {
                     <p class="text-[11px] text-stone-400"><?= htmlspecialchars(time_ago($conv['last_message_at']), ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
                 <?php
-                $pill = ['waiting' => 'bg-amber-100 text-amber-700', 'active' => 'bg-green-100 text-green-700', 'resolved' => 'bg-stone-100 text-stone-500'][$conv['status']] ?? 'bg-stone-100 text-stone-500';
+                $pill = $is_peer
+                    ? 'bg-cream text-coffee border border-coffee/20'
+                    : (['waiting' => 'bg-amber-100 text-amber-700', 'active' => 'bg-green-100 text-green-700', 'resolved' => 'bg-stone-100 text-stone-500'][$conv['status']] ?? 'bg-stone-100 text-stone-500');
+                $pill_label = $is_peer ? 'DM' : $conv['status'];
                 ?>
-                <span class="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase <?= $pill ?>"><?= htmlspecialchars($conv['status'], ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase <?= $pill ?>"><?= htmlspecialchars($pill_label, ENT_QUOTES, 'UTF-8') ?></span>
             </a>
         <?php endforeach; ?>
     </div>

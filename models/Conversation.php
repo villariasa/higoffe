@@ -71,15 +71,78 @@ class Conversation {
         return $stmt->fetchAll();
     }
 
+    public function isParticipant(?array $conv, int $user_id, string $role): bool {
+        if (!$conv) return false;
+        if (($conv['conversation_type'] ?? 'cafe') === 'peer') {
+            return (int) $conv['customer_user_id'] === $user_id || (int) ($conv['peer_user_id'] ?? 0) === $user_id;
+        }
+        return ($role === 'customer' && (int) $conv['customer_user_id'] === $user_id)
+            || ($role === 'seller' && (int) $conv['assigned_seller_user_id'] === $user_id);
+    }
+
+    public function viewerSlot(array $conv, int $user_id, string $role): string {
+        if (($conv['conversation_type'] ?? 'cafe') === 'peer') {
+            return (int) $conv['customer_user_id'] === $user_id ? 'customer' : 'seller';
+        }
+        return $role === 'seller' ? 'seller' : 'customer';
+    }
+
+    public function startOrReusePeer(int $user_a, int $user_b): int {
+        $u1 = min($user_a, $user_b);
+        $u2 = max($user_a, $user_b);
+        $find = $this->pdo->prepare(
+            "SELECT conversation_id FROM conversations
+             WHERE conversation_type = 'peer' AND customer_user_id = :u1 AND peer_user_id = :u2
+             LIMIT 1"
+        );
+        $find->execute([':u1' => $u1, ':u2' => $u2]);
+        $existing = $find->fetchColumn();
+        if ($existing) {
+            return (int) $existing;
+        }
+        $conversation_id = IdGenerator::next($this->pdo, 'conversations', 'conversation_id');
+        $ins = $this->pdo->prepare(
+            "INSERT INTO conversations (conversation_id, customer_user_id, cafe_id, peer_user_id, conversation_type, status)
+             VALUES (:id, :u1, NULL, :u2, 'peer', 'active')"
+        );
+        $ins->execute([':id' => $conversation_id, ':u1' => $u1, ':u2' => $u2]);
+        return $conversation_id;
+    }
+
     public function getForCustomer(int $customer_user_id) {
-        $sql = "SELECT cv.*, c.cafe_name, c.logo_url, seller.last_active_at AS other_last_active_at
+        $sql = "SELECT cv.*,
+                       c.cafe_name,
+                       c.logo_url,
+                       CASE
+                           WHEN cv.conversation_type = 'peer' AND cv.customer_user_id = :uid1 THEN peer.full_name
+                           WHEN cv.conversation_type = 'peer' AND cv.peer_user_id = :uid2 THEN cu.full_name
+                           ELSE NULL
+                       END AS peer_name,
+                       CASE
+                           WHEN cv.conversation_type = 'peer' AND cv.customer_user_id = :uid3 THEN peer.avatar_url
+                           WHEN cv.conversation_type = 'peer' AND cv.peer_user_id = :uid4 THEN cu.avatar_url
+                           ELSE NULL
+                       END AS peer_avatar_url,
+                       CASE
+                           WHEN cv.conversation_type = 'peer' AND cv.customer_user_id = :uid5 THEN peer.last_active_at
+                           WHEN cv.conversation_type = 'peer' AND cv.peer_user_id = :uid6 THEN cu.last_active_at
+                           ELSE seller.last_active_at
+                       END AS other_last_active_at
                 FROM conversations cv
-                JOIN cafes c ON cv.cafe_id = c.cafe_id
+                LEFT JOIN cafes c ON cv.cafe_id = c.cafe_id
                 LEFT JOIN users seller ON cv.assigned_seller_user_id = seller.user_id
-                WHERE cv.customer_user_id = :customer_user_id
+                LEFT JOIN users cu ON cv.customer_user_id = cu.user_id
+                LEFT JOIN users peer ON cv.peer_user_id = peer.user_id
+                WHERE (cv.conversation_type = 'cafe' AND cv.customer_user_id = :uid7)
+                   OR (cv.conversation_type = 'peer' AND (cv.customer_user_id = :uid8 OR cv.peer_user_id = :uid9))
                 ORDER BY cv.last_message_at DESC";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(["customer_user_id" => $customer_user_id]);
+        $stmt->execute([
+            ':uid1' => $customer_user_id, ':uid2' => $customer_user_id,
+            ':uid3' => $customer_user_id, ':uid4' => $customer_user_id,
+            ':uid5' => $customer_user_id, ':uid6' => $customer_user_id,
+            ':uid7' => $customer_user_id, ':uid8' => $customer_user_id, ':uid9' => $customer_user_id,
+        ]);
         return $stmt->fetchAll();
     }
 

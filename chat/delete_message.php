@@ -20,13 +20,11 @@ if (!$msg) {
     exit;
 }
 
-$conversation = (new Conversation($pdo))->getById((int) $msg['conversation_id']);
+$convModel = new Conversation($pdo);
+$conversation = $convModel->getById((int) $msg['conversation_id']);
 $user_id = (int) $_SESSION['user_id'];
 $role    = $_SESSION['role'] ?? '';
-$is_participant = $conversation && (
-    ($role === 'customer' && (int) $conversation['customer_user_id'] === $user_id)
-    || ($role === 'seller' && (int) $conversation['assigned_seller_user_id'] === $user_id)
-);
+$is_participant = $convModel->isParticipant($conversation, $user_id, $role);
 
 if (!$is_participant || (int) $msg['sender_user_id'] !== $user_id) {
     http_response_code(403);

@@ -65,6 +65,11 @@ class UserFollow {
         return $stmt->fetchAll();
     }
 
+    public function isMutual(int $user_a, int $user_b): bool {
+        if ($user_a === $user_b) return false;
+        return $this->isFollowing($user_a, $user_b) && $this->isFollowing($user_b, $user_a);
+    }
+
     public function countFollowing(int $user_id): int {
         $sql = "SELECT COUNT(*) FROM user_follows WHERE follower_user_id = :user_id";
         $stmt = $this->pdo->prepare($sql);
