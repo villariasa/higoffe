@@ -87,17 +87,30 @@ class Mailer {
         $this->gas_webhook_secret = (string) $gas_webhook_secret;
     }
 
-    public function send(string $to_email, string $subject, string $html_body): bool {
+    private function htmlToPlainText(string $html): string {
+        $text = preg_replace('/<(br|\/p|\/div|\/tr|\/h[1-6]|\/li)\b[^>]*>/i', "\n", $html);
+        $text = strip_tags((string) $text);
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = preg_replace("/[ \t]+\n/", "\n", $text);
+        $text = preg_replace("/\n{3,}/", "\n\n", $text);
+        return trim((string) $text);
+    }
+
+    public function send(string $to_email, string $subject, string $html_body, string $text_body = ''): bool {
+        if ($text_body === '') {
+            $text_body = $this->htmlToPlainText($html_body);
+        }
+
         // Prefer HTTPS APIs when configured — Render free tier blocks
         // outbound SMTP ports (25/465/587), whereas HTTPS (443) always works.
         if ($this->gas_webhook_url !== '') {
-            return $this->sendViaGasWebhook($to_email, $subject, $html_body);
+            return $this->sendViaGasWebhook($to_email, $subject, $html_body, $text_body);
         }
         if ($this->brevo_api_key !== '') {
-            return $this->sendViaBrevo($to_email, $subject, $html_body);
+            return $this->sendViaBrevo($to_email, $subject, $html_body, $text_body);
         }
         if ($this->resend_api_key !== '') {
-            return $this->sendViaResend($to_email, $subject, $html_body);
+            return $this->sendViaResend($to_email, $subject, $html_body, $text_body);
         }
 
         if (!$this->host || !$this->port || !$this->username || !$this->password || !$this->from_email) {
@@ -131,16 +144,33 @@ class Mailer {
             $this->command($socket, "RCPT TO:<{$to_email}>", 250);
             $this->command($socket, "DATA", 354);
 
+            $boundary = 'higoffe_' . bin2hex(random_bytes(12));
+            $domain = substr(strrchr($this->from_email, '@') ?: '@higoffe.local', 1);
+            $msgId = '<' . bin2hex(random_bytes(12)) . '@' . $domain . '>';
+            $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+
             $headers = implode("\r\n", [
                 "From: {$this->from_name} <{$this->from_email}>",
+                "Reply-To: {$this->from_name} <{$this->from_email}>",
                 "To: <{$to_email}>",
-                "Subject: {$subject}",
+                "Subject: {$encodedSubject}",
+                "Date: " . date('r'),
+                "Message-ID: {$msgId}",
                 "MIME-Version: 1.0",
-                "Content-Type: text/html; charset=UTF-8",
+                "Content-Type: multipart/alternative; boundary=\"{$boundary}\"",
             ]);
-            // Dot-stuff any line that starts with a literal "." per RFC 5321,
-            // so the SMTP server doesn't mistake it for the end-of-data marker.
-            $escaped_body = preg_replace('/^\./m', '..', $html_body);
+
+            $mimeBody = "--{$boundary}\r\n"
+                      . "Content-Type: text/plain; charset=UTF-8\r\n"
+                      . "Content-Transfer-Encoding: base64\r\n\r\n"
+                      . chunk_split(base64_encode($text_body)) . "\r\n"
+                      . "--{$boundary}\r\n"
+                      . "Content-Type: text/html; charset=UTF-8\r\n"
+                      . "Content-Transfer-Encoding: base64\r\n\r\n"
+                      . chunk_split(base64_encode($html_body)) . "\r\n"
+                      . "--{$boundary}--";
+
+            $escaped_body = preg_replace('/^\./m', '..', $mimeBody);
             $this->command($socket, $headers . "\r\n\r\n" . $escaped_body . "\r\n.", 250);
 
             $this->command($socket, "QUIT", 221);
@@ -153,12 +183,13 @@ class Mailer {
         }
     }
 
-    private function sendViaGasWebhook(string $to_email, string $subject, string $html_body): bool {
+    private function sendViaGasWebhook(string $to_email, string $subject, string $html_body, string $text_body = ''): bool {
         $payload = json_encode([
             'secret'    => $this->gas_webhook_secret,
             'to'        => $to_email,
             'subject'   => $subject,
             'html'      => $html_body,
+            'text'      => $text_body,
             'from_name' => $this->from_name,
         ]);
         return $this->postJson(
@@ -169,13 +200,15 @@ class Mailer {
         );
     }
 
-    private function sendViaBrevo(string $to_email, string $subject, string $html_body): bool {
+    private function sendViaBrevo(string $to_email, string $subject, string $html_body, string $text_body = ''): bool {
         $from_email = $this->from_email ?: $this->username;
         $payload = json_encode([
             'sender'      => ['name' => $this->from_name, 'email' => $from_email],
             'to'          => [['email' => $to_email]],
+            'replyTo'     => ['name' => $this->from_name, 'email' => $from_email],
             'subject'     => $subject,
             'htmlContent' => $html_body,
+            'textContent' => $text_body,
         ]);
         return $this->postJson(
             'https://api.brevo.com/v3/smtp/email',
@@ -185,7 +218,7 @@ class Mailer {
         );
     }
 
-    private function sendViaResend(string $to_email, string $subject, string $html_body): bool {
+    private function sendViaResend(string $to_email, string $subject, string $html_body, string $text_body = ''): bool {
         $from_email = $this->from_email ?: 'onboarding@resend.dev';
         // Public webmail domains (gmail.com, etc.) can never be verified on
         // Resend — automatically fall back to Resend's sandbox sender so
@@ -198,6 +231,7 @@ class Mailer {
             'to'      => [$to_email],
             'subject' => $subject,
             'html'    => $html_body,
+            'text'    => $text_body,
         ]);
         return $this->postJson(
             'https://api.resend.com/emails',
