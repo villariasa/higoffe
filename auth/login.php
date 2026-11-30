@@ -122,19 +122,19 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Left Hero Column -->
         <div class="order-2 space-y-5 lg:order-1 lg:col-span-4">
-            <h1 class="text-4xl font-black leading-[1.08] tracking-tight text-stone-900 sm:text-5xl">
+            <h1 id="hero-headline" class="text-4xl font-black leading-[1.08] tracking-tight text-stone-900 sm:text-5xl">
                 Discover.<br>
                 Order. <span class="text-accent">Connect.</span>
             </h1>
-            <p class="max-w-sm text-sm leading-relaxed text-stone-600 sm:text-base">
+            <p id="hero-subtext" class="max-w-sm text-sm leading-relaxed text-stone-600 sm:text-base">
                 A modern café community where you can explore local brews, share coffee moments, and order directly.
             </p>
             <div class="flex flex-wrap items-center gap-3">
-                <a href="/auth/register_customer.php"
+                <a id="hero-join-btn" href="/auth/register_customer.php"
                    class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
                     Join Higoffe <span>&rarr;</span>
                 </a>
-                <a href="/auth/register_seller.php"
+                <a id="hero-cafe-btn" href="/auth/register_seller.php"
                    class="inline-flex items-center rounded-full border border-stone-300 bg-white px-5 py-3 text-xs font-bold text-stone-700 hover:border-coffee hover:text-coffee">
                     Register your café
                 </a>
@@ -223,7 +223,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="mx-auto w-full max-w-md rounded-3xl border border-stone-200/80 bg-white p-6 shadow-xl sm:p-8">
                 <div class="mb-6 text-center">
                     <img src="/assets/images/logo-nav.png" alt="Higoffe" class="mx-auto h-10 w-auto">
-                    <p class="mt-2.5 text-xs font-medium text-stone-500">Welcome back! Please log in to continue.</p>
+                    <p id="login-greeting" class="mt-2.5 text-xs font-medium text-stone-500">Welcome back! Please log in to continue.</p>
                 </div>
 
                 <form method="post" class="space-y-3.5">
@@ -280,15 +280,33 @@ require_once __DIR__ . '/../includes/header.php';
     </main>
 
     <!-- Footer -->
-    <footer class="relative z-10 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-stone-400 sm:px-8">
-        <div class="flex items-center gap-4">
-            <span>English (US)</span>
-            <span>Privacy</span>
-            <span>Terms</span>
-            <span>Help</span>
+    <footer class="relative z-10 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-stone-500 sm:px-8">
+        <div class="flex flex-wrap items-center gap-4">
+            <select id="lang-select" aria-label="Language"
+                    class="rounded-full border border-stone-200 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-stone-600 focus:border-coffee focus:outline-none cursor-pointer">
+                <option value="en">English (US)</option>
+                <option value="ceb">Cebuano (Bisaya)</option>
+            </select>
+            <button type="button" data-info-modal="privacy" class="hover:text-coffee hover:underline">Privacy</button>
+            <button type="button" data-info-modal="terms" class="hover:text-coffee hover:underline">Terms</button>
+            <button type="button" data-info-modal="help" class="hover:text-coffee hover:underline">Help</button>
         </div>
-        <span>&bull; Higoffe &copy; <?= date('Y') ?></span>
+        <span class="text-stone-400">&bull; Higoffe &copy; <?= date('Y') ?></span>
     </footer>
+</div>
+
+<!-- Footer Info Modal (Privacy / Terms / Help) -->
+<div id="footer-info-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+            <h2 id="footer-modal-title" class="text-base font-extrabold text-stone-900"></h2>
+            <button type="button" id="footer-modal-close" class="flex h-8 w-8 items-center justify-center rounded-full text-lg font-bold text-stone-400 hover:bg-stone-100 hover:text-stone-700">&times;</button>
+        </div>
+        <div id="footer-modal-body" class="mt-3 space-y-2.5 text-xs leading-relaxed text-stone-600"></div>
+        <div class="mt-5 text-right">
+            <button type="button" id="footer-modal-ok" class="rounded-full bg-coffee px-5 py-2 text-xs font-bold text-white hover:opacity-95">Got it</button>
+        </div>
+    </div>
 </div>
 
 <script src="/includes/password_toggle.js"></script>
@@ -350,6 +368,93 @@ require_once __DIR__ . '/../includes/header.php';
             if (ext) ext.textContent = '+' + (c.extra_count || 1);
         });
     }, 6000);
+})();
+
+// Footer Language Switcher + Privacy / Terms / Help Modals
+(function () {
+    const COPY = {
+        en: {
+            headline: 'Discover.<br>Order. <span class="text-accent">Connect.</span>',
+            subtext: 'A modern café community where you can explore local brews, share coffee moments, and order directly.',
+            join: 'Join Higoffe <span>&rarr;</span>',
+            cafe: 'Register your café',
+            greeting: 'Welcome back! Please log in to continue.'
+        },
+        ceb: {
+            headline: 'Diskobre.<br>Order. <span class="text-accent">Storya.</span>',
+            subtext: 'Usa ka modernong café community diin makapangita kag lami nga kape, maka-share og moments, ug maka-order dayon.',
+            join: 'Apil sa Higoffe <span>&rarr;</span>',
+            cafe: 'Irehistro imong café',
+            greeting: 'Maayong pagbalik! Palihug pag-log in aron makapadayon.'
+        }
+    };
+
+    const langSelect = document.getElementById('lang-select');
+    function applyLang(code) {
+        const t = COPY[code] || COPY.en;
+        const h = document.getElementById('hero-headline');
+        const s = document.getElementById('hero-subtext');
+        const j = document.getElementById('hero-join-btn');
+        const c = document.getElementById('hero-cafe-btn');
+        const g = document.getElementById('login-greeting');
+        if (h) h.innerHTML = t.headline;
+        if (s) s.textContent = t.subtext;
+        if (j) j.innerHTML = t.join;
+        if (c) c.textContent = t.cafe;
+        if (g) g.textContent = t.greeting;
+    }
+
+    if (langSelect) {
+        const saved = localStorage.getItem('higoffe_lang') || 'en';
+        langSelect.value = COPY[saved] ? saved : 'en';
+        applyLang(langSelect.value);
+        langSelect.addEventListener('change', function () {
+            localStorage.setItem('higoffe_lang', langSelect.value);
+            applyLang(langSelect.value);
+        });
+    }
+
+    const INFO = {
+        privacy: {
+            title: 'Privacy Policy',
+            body: '<p><strong>Account &amp; Google Sign-In:</strong> Higoffe only collects your name, email address, and profile photo to create and secure your account.</p>'
+                + '<p><strong>Location &amp; Orders:</strong> Your location is only used when you choose to discover nearby cafés or set a delivery address. Order details are shared only with the café fulfilling your order.</p>'
+                + '<p><strong>Media:</strong> Uploaded photos are stored securely on Cloudflare R2 and never sold to third parties.</p>'
+        },
+        terms: {
+            title: 'Terms of Service',
+            body: '<p><strong>Community Guidelines:</strong> Keep posts, reviews, and messages respectful. Spam, harassment, or fake orders may result in account suspension.</p>'
+                + '<p><strong>Orders &amp; Payments:</strong> Cafés set their own menu prices and availability. Confirmed orders are fulfilled directly by the partner café.</p>'
+                + '<p><strong>Accounts:</strong> You are responsible for keeping your login credentials secure.</p>'
+        },
+        help: {
+            title: 'Help & Support',
+            body: '<p><strong>Did not receive your verification email?</strong> Check your Spam/Promotions folder or use <a href="/auth/resend_verification.php" class="font-bold text-accent underline">Resend verification email</a>.</p>'
+                + '<p><strong>Continue with Google:</strong> Existing accounts sign in automatically; new Google users can pick Customer or Seller on the next step.</p>'
+                + '<p><strong>Order issues:</strong> Open your conversation with the café in Inbox to message them directly or view your order status.</p>'
+        }
+    };
+
+    const modal = document.getElementById('footer-info-modal');
+    const mTitle = document.getElementById('footer-modal-title');
+    const mBody = document.getElementById('footer-modal-body');
+    function closeInfo() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+    document.querySelectorAll('[data-info-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const item = INFO[btn.dataset.infoModal];
+            if (!item) return;
+            mTitle.textContent = item.title;
+            mBody.innerHTML = item.body;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+    });
+    document.getElementById('footer-modal-close')?.addEventListener('click', closeInfo);
+    document.getElementById('footer-modal-ok')?.addEventListener('click', closeInfo);
+    modal?.addEventListener('click', e => { if (e.target === modal) closeInfo(); });
 })();
 </script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
