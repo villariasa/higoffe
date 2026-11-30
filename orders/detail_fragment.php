@@ -41,15 +41,16 @@ if (!$is_authorized) {
     exit;
 }
 
-$next_statuses = $is_owner_seller ? $orderModel->getAllowedNextStatuses($order['status_label']) : [];
+$next_statuses = $is_owner_seller ? $orderModel->getAllowedNextStatuses($order['status_label'], $order['fulfillment_type'] ?? null) : [];
 
 $orderItemModel = new OrderItem($pdo);
 $items = $orderItemModel->getForOrder($order_id);
 
-$timeline = $order['fulfillment_type'] === 'delivery'
+$use_delivery_timeline = ($order['fulfillment_type'] === 'delivery') || ($order['status_label'] === 'Out for Delivery');
+$timeline = $use_delivery_timeline
     ? ['Pending', 'Confirmed', 'Preparing', 'Out for Delivery', 'Completed']
     : ['Pending', 'Confirmed', 'Preparing', 'Ready for Pickup', 'Completed'];
-$short_labels = $order['fulfillment_type'] === 'delivery'
+$short_labels = $use_delivery_timeline
     ? ['Pending', 'Confirmed', 'Preparing', 'Delivery', 'Done']
     : ['Pending', 'Confirmed', 'Preparing', 'Ready', 'Done'];
 $current_step = array_search($order['status_label'], $timeline, true);
@@ -58,5 +59,9 @@ $is_cancelled = $order['status_label'] === 'Cancelled';
 $upload_auth = ($role === 'customer' && $order['payment_status'] === 'unpaid')
     ? Uploads::issueToken($user_id, 'payment_proof')
     : null;
+
+header('Cache-Control: no-store');
+header('X-Order-Status: ' . $order['status_label']);
+header('X-Payment-Status: ' . $order['payment_status']);
 
 require __DIR__ . '/_order_detail.php';

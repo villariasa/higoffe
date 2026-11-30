@@ -92,8 +92,13 @@ class Order {
         return $stmt->rowCount() === 1;
     }
 
-    public function getAllowedNextStatuses(string $from_label): array {
-        return $this->allowedTransitions[$from_label] ?? [];
+    public function getAllowedNextStatuses(string $from_label, ?string $fulfillment_type = null): array {
+        $next = $this->allowedTransitions[$from_label] ?? [];
+        if ($from_label === 'Preparing' && $fulfillment_type !== null) {
+            $target = $fulfillment_type === 'delivery' ? 'Out for Delivery' : 'Ready for Pickup';
+            return array_values(array_filter($next, fn($s) => $s === $target));
+        }
+        return $next;
     }
 
     // Manual payment-proof flow (stand-in for real online payment, which

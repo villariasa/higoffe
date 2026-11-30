@@ -20,9 +20,10 @@ $is_participant = $conversation && (
 );
 
 header("Content-Type: application/json");
+header("Cache-Control: no-store");
 
 if (!$is_participant) {
-    echo json_encode(["messages" => [], "other_typing" => false, "other_read_id" => 0]);
+    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => 0]);
     exit;
 }
 
@@ -31,11 +32,15 @@ if ($my_read_id > 0) {
 }
 
 $messageModel = new Message($pdo);
-$messages = $messageModel->getNewMessages($conversation_id, $after_id);
+$messages     = $messageModel->getNewMessages($conversation_id, $after_id);
+$reactions    = $messageModel->getReactionsForConversation($conversation_id, $user_id);
+$deleted_ids  = $messageModel->getDeletedIdsForConversation($conversation_id);
 $other_status = $conversationModel->getOtherStatus($conversation_id, $role);
 
 echo json_encode([
-    "messages" => $messages,
-    "other_typing" => $other_status['other_typing'],
+    "messages"      => $messages,
+    "reactions"     => $reactions,
+    "deleted_ids"   => $deleted_ids,
+    "other_typing"  => $other_status['other_typing'],
     "other_read_id" => $other_status['other_read_id'],
 ]);

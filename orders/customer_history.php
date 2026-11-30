@@ -36,14 +36,14 @@ require_once __DIR__ . '/../includes/header.php';
                                 'Cancelled' => 'bg-red-100 text-red-600',
                             ][$order['status_label']] ?? 'bg-stone-100 text-stone-500';
                             ?>
-                            <span class="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase <?= $pill ?>"><?= htmlspecialchars($order['status_label'], ENT_QUOTES, 'UTF-8') ?></span>
-                            <?php if (($order['payment_status'] ?? 'unpaid') === 'confirmed'): ?>
-                                <p class="mt-0.5 text-[10px] font-bold text-green-600">PAID</p>
-                            <?php elseif (($order['payment_status'] ?? '') === 'proof_submitted'): ?>
-                                <p class="mt-0.5 text-[10px] font-bold text-amber-600">PROOF SENT</p>
-                            <?php elseif ($order['status_label'] !== 'Cancelled'): ?>
-                                <p class="mt-0.5 text-[10px] font-bold text-red-500">UNPAID</p>
-                            <?php endif; ?>
+                            <span class="order-status-pill rounded-full px-2 py-0.5 text-[9px] font-bold uppercase <?= $pill ?>"
+                                  data-order-id="<?= (int) $order['order_id'] ?>"
+                                  data-status="<?= htmlspecialchars($order['status_label'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($order['status_label'], ENT_QUOTES, 'UTF-8') ?></span>
+                            <p class="order-payment-pill mt-0.5 text-[10px] font-bold <?= ($order['payment_status'] ?? 'unpaid') === 'confirmed' ? 'text-green-600' : (($order['payment_status'] ?? '') === 'proof_submitted' ? 'text-amber-600' : ($order['status_label'] === 'Cancelled' ? 'hidden' : 'text-red-500')) ?>"
+                               data-order-id="<?= (int) $order['order_id'] ?>"
+                               data-payment="<?= htmlspecialchars($order['payment_status'] ?? 'unpaid', ENT_QUOTES, 'UTF-8') ?>">
+                                <?= ($order['payment_status'] ?? 'unpaid') === 'confirmed' ? 'PAID' : (($order['payment_status'] ?? '') === 'proof_submitted' ? 'PROOF SENT' : 'UNPAID') ?>
+                            </p>
                         </div>
                         <?php icon('chevron-down', 'w-4 h-4 shrink-0 text-stone-300'); ?>
                     </button>

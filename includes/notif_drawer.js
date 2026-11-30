@@ -6,14 +6,31 @@
     let panel = null;
     let loaded = false;
 
+    function parseTimestamp(iso) {
+        if (!iso) return NaN;
+        let s = String(iso).trim().replace(' ', 'T');
+        // PostgreSQL TIMESTAMPTZ may end with +00 or +00:00; only append Z if no offset is present
+        if (!/[zZ]|[+-]\d{2}(:?\d{2})?$/.test(s)) {
+            s += 'Z';
+        } else {
+            s = s.replace(/([+-]\d{2})$/, '$1:00');
+        }
+        return new Date(s).getTime();
+    }
+
     function timeAgo(iso) {
-        const diffMs = Date.now() - new Date(iso.replace(' ', 'T') + 'Z').getTime();
+        const ts = parseTimestamp(iso);
+        if (Number.isNaN(ts)) return '';
+        const diffMs = Math.max(0, Date.now() - ts);
         const mins = Math.floor(diffMs / 60000);
-        if (mins < 1) return 'just now';
+        if (mins < 1) return 'Just now';
         if (mins < 60) return mins + 'm ago';
         const hrs = Math.floor(mins / 60);
         if (hrs < 24) return hrs + 'h ago';
-        return Math.floor(hrs / 24) + 'd ago';
+        const days = Math.floor(hrs / 24);
+        if (days === 1) return 'Yesterday';
+        if (days < 7) return days + 'd ago';
+        return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     }
 
     function escapeHtml(s) {
