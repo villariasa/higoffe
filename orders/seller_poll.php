@@ -38,11 +38,12 @@ foreach ($stmtCounts->fetchAll() as $row) {
 
 $orders = (new Order($pdo))->getForSellerByStatus($cafe_id, $active_status);
 $formatted = array_map(fn($o) => [
-    'order_id'       => (int) $o['order_id'],
-    'customer_name'  => (string) $o['customer_name'],
-    'total_amount'   => (float) $o['total_amount'],
-    'payment_status' => (string) ($o['payment_status'] ?? 'unpaid'),
-    'created_label'  => date('M j, g:i A', strtotime($o['created_at'])),
+    'order_id'            => (int) $o['order_id'],
+    'customer_name'       => (string) $o['customer_name'],
+    'customer_avatar_url' => (string) ($o['customer_avatar_url'] ?? ''),
+    'total_amount'        => (float) $o['total_amount'],
+    'payment_status'      => (string) ($o['payment_status'] ?? 'unpaid'),
+    'created_label'       => date('M j, g:i A', strtotime($o['created_at'])),
 ], $orders);
 
 echo json_encode(['ok' => true, 'counts' => $counts, 'orders' => $formatted]);

@@ -88,7 +88,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div id="waiting-list" class="space-y-2 px-4 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 lg:px-6">
             <?php foreach ($waiting_chats as $conv): ?>
                 <div class="flex items-center gap-3 rounded-2xl bg-white p-3">
-                    <?php render_avatar(null, $conv['customer_name'], 'w-10 h-10'); ?>
+                    <?php render_avatar($conv['customer_avatar_url'] ?? null, $conv['customer_name'], 'w-10 h-10'); ?>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($conv['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
                         <p class="text-[11px] text-stone-400">Waiting since <?= htmlspecialchars(date('g:i A', strtotime($conv['created_at'])), ENT_QUOTES, 'UTF-8') ?></p>
@@ -109,7 +109,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="divide-y divide-stone-100 lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:px-6">
             <?php foreach ($active_chats as $conv): ?>
                 <a href="/chat/conversation.php?id=<?= (int) $conv['conversation_id'] ?>" class="flex items-center gap-3 bg-white px-4 py-3 active:bg-stone-50 lg:rounded-2xl lg:border lg:border-stone-100 lg:hover:shadow-md lg:transition-shadow">
-                    <?php render_avatar(null, $conv['customer_name'], 'w-10 h-10'); ?>
+                    <?php render_avatar($conv['customer_avatar_url'] ?? null, $conv['customer_name'], 'w-10 h-10', $conv['other_last_active_at'] ?? null); ?>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($conv['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
                         <p class="text-[11px] text-stone-400">Last activity <?= htmlspecialchars(date('M j, g:i A', strtotime($conv['last_message_at'])), ENT_QUOTES, 'UTF-8') ?></p>
@@ -128,7 +128,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="divide-y divide-stone-100 opacity-70">
             <?php foreach (array_slice($resolved_chats, 0, 5) as $conv): ?>
                 <div class="flex items-center gap-3 bg-white px-4 py-2.5">
-                    <?php render_avatar(null, $conv['customer_name'], 'w-8 h-8'); ?>
+                    <?php render_avatar($conv['customer_avatar_url'] ?? null, $conv['customer_name'], 'w-8 h-8'); ?>
                     <p class="truncate text-[13px] font-semibold text-stone-600"><?= htmlspecialchars($conv['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
             <?php endforeach; ?>

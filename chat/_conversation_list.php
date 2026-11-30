@@ -44,7 +44,7 @@ function convUnreadCount(array $conv, string $role): int {
             <?php
             $is_active_row = (int) $conv['conversation_id'] === (int) $active_conversation_id;
             $row_name = $role === 'customer' ? $conv['cafe_name'] : $conv['customer_name'];
-            $row_avatar = $role === 'customer' ? ($conv['logo_url'] ?? null) : null;
+            $row_avatar = $role === 'customer' ? ($conv['logo_url'] ?? null) : ($conv['customer_avatar_url'] ?? null);
             ?>
             <a href="/chat/conversation.php?id=<?= (int) $conv['conversation_id'] ?>"
                class="flex items-center gap-3 px-4 py-3 lg:rounded-xl lg:px-3 <?= $is_active_row ? 'bg-coffee/10 lg:bg-coffee/10' : 'bg-white active:bg-stone-50 lg:bg-transparent lg:hover:bg-cream' ?>">

@@ -68,7 +68,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php foreach ($orders as $order): ?>
                 <div class="seller-order-card" data-order-id="<?= (int) $order['order_id'] ?>">
                     <button type="button" class="order-row-toggle flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left active:bg-stone-50" data-order-id="<?= (int) $order['order_id'] ?>">
-                        <?php render_avatar(null, $order['customer_name'], 'w-10 h-10'); ?>
+                        <?php render_avatar($order['customer_avatar_url'] ?? null, $order['customer_name'], 'w-10 h-10'); ?>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($order['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
                             <p class="text-[11px] text-stone-400">Order #<?= (int) $order['order_id'] ?> · <?= htmlspecialchars(date('M j, g:i A', strtotime($order['created_at'])), ENT_QUOTES, 'UTF-8') ?></p>
@@ -154,10 +154,13 @@ require_once __DIR__ . '/../includes/header.php';
                     grid.classList.remove('hidden');
                     grid.innerHTML = data.orders.map(o => {
                         const initial = esc((o.customer_name || 'C').charAt(0).toUpperCase());
+                        const avatarHtml = o.customer_avatar_url
+                            ? `<img src="${esc(o.customer_avatar_url)}" alt="${esc(o.customer_name)}" class="h-10 w-10 shrink-0 rounded-full object-cover border border-stone-200">`
+                            : `<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coffee text-sm font-bold text-white">${initial}</span>`;
                         const amt = parseFloat(o.total_amount || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
                         return `<div class="seller-order-card" data-order-id="${o.order_id}">
                             <button type="button" class="order-row-toggle flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left active:bg-stone-50" data-order-id="${o.order_id}">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coffee text-sm font-bold text-white">${initial}</span>
+                                ${avatarHtml}
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-sm font-bold text-stone-900">${esc(o.customer_name)}</p>
                                     <p class="text-[11px] text-stone-400">Order #${o.order_id} · ${esc(o.created_label)}</p>

@@ -52,7 +52,7 @@ class Order {
     }
 
     public function getForSellerByStatus(int $cafe_id, string $status_label) {
-        $sql = "SELECT o.*, u.full_name AS customer_name
+        $sql = "SELECT o.*, u.full_name AS customer_name, u.avatar_url AS customer_avatar_url
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
                 JOIN users u ON o.customer_user_id = u.user_id

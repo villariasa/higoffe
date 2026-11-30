@@ -39,7 +39,7 @@ class Conversation {
     // Waiting queue, oldest first — this IS the "queue organized by
     // waiting time" requirement, no special infra needed.
     public function getWaitingQueue(int $cafe_id) {
-        $sql = "SELECT cv.*, u.full_name AS customer_name
+        $sql = "SELECT cv.*, u.full_name AS customer_name, u.avatar_url AS customer_avatar_url
                 FROM conversations cv
                 JOIN users u ON cv.customer_user_id = u.user_id
                 WHERE cv.cafe_id = :cafe_id AND cv.status = 'waiting'
@@ -50,7 +50,7 @@ class Conversation {
     }
 
     public function getActiveForSeller(int $seller_user_id) {
-        $sql = "SELECT cv.*, u.full_name AS customer_name, u.last_active_at AS other_last_active_at
+        $sql = "SELECT cv.*, u.full_name AS customer_name, u.avatar_url AS customer_avatar_url, u.last_active_at AS other_last_active_at
                 FROM conversations cv
                 JOIN users u ON cv.customer_user_id = u.user_id
                 WHERE cv.assigned_seller_user_id = :seller_user_id AND cv.status = 'active'
@@ -61,7 +61,7 @@ class Conversation {
     }
 
     public function getResolvedForCafe(int $cafe_id) {
-        $sql = "SELECT cv.*, u.full_name AS customer_name
+        $sql = "SELECT cv.*, u.full_name AS customer_name, u.avatar_url AS customer_avatar_url
                 FROM conversations cv
                 JOIN users u ON cv.customer_user_id = u.user_id
                 WHERE cv.cafe_id = :cafe_id AND cv.status = 'resolved'
