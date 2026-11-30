@@ -287,6 +287,13 @@ require_once __DIR__ . '/../includes/header.php';
         return d.innerHTML;
     }
 
+    function linkify(s) {
+        const safe = esc(s);
+        return safe.replace(/(https?:\/\/[^\s<>"']+?)([.,!?;:)\]]*(?:\s|$))/gi, function (_, url, trail) {
+            return '<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="underline break-all hover:opacity-80">' + url + '</a>' + trail;
+        });
+    }
+
     function updateSendBtnState() {
         const hasText = bodyInput.value.trim() !== '';
         sendBtn.disabled = !hasText && !pendingFile;
@@ -370,9 +377,9 @@ require_once __DIR__ . '/../includes/header.php';
             contentHtml = `<a class="underline text-xs font-semibold" href="/orders/view.php?id=${m.order_id}">New order card — view / respond</a>`;
         } else if (m.message_type === 'image' && m.image_url) {
             contentHtml = `<img src="${esc(m.image_url)}" loading="lazy" decoding="async" class="lightbox-img cursor-pointer rounded-xl max-w-full max-h-64 object-cover">` +
-                (m.body ? `<p class="mt-1.5 whitespace-pre-wrap break-words">${esc(m.body)}</p>` : '');
+                (m.body ? `<p class="mt-1.5 whitespace-pre-wrap break-words">${linkify(m.body)}</p>` : '');
         } else {
-            contentHtml = `<p class="whitespace-pre-wrap break-words">${esc(m.body || '')}</p>`;
+            contentHtml = `<p class="whitespace-pre-wrap break-words">${linkify(m.body || '')}</p>`;
         }
 
         const timeLabel = formatTime(m.created_at);

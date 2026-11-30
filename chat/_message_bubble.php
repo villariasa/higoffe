@@ -27,6 +27,21 @@ $time_label    = !empty($m['created_at']) ? date('g:i A', strtotime($m['created_
 
 $emoji_map = ['like' => '👍', 'love' => '❤️', 'laugh' => '😂', 'wow' => '😮', 'sad' => '😢', 'thanks' => '🙏'];
 $msg_reactions = $reactions_by_msg[(string) $mid] ?? [];
+
+if (!function_exists('higoffe_linkify_chat')) {
+    function higoffe_linkify_chat(string $text): string {
+        $escaped = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+        return (string) preg_replace_callback(
+            '~(https?://[^\s<>"\']+?)([.,!?;:)\]]*(?:\s|$))~i',
+            function (array $m): string {
+                $url = $m[1];
+                $trail = $m[2];
+                return '<a href="' . $url . '" target="_blank" rel="noopener noreferrer" class="underline break-all hover:opacity-80">' . $url . '</a>' . $trail;
+            },
+            $escaped
+        );
+    }
+}
 ?>
 <div id="msg-<?= $mid ?>"
      class="msg-row group flex flex-col <?= $is_mine ? 'items-end' : 'items-start' ?> <?= $show_avatar ? 'mt-2' : 'mt-0.5' ?>"
@@ -84,10 +99,10 @@ $msg_reactions = $reactions_by_msg[(string) $mid] ?? [];
                     <?php elseif ($m['message_type'] === 'image' && !empty($m['image_url'])): ?>
                         <img src="<?= htmlspecialchars($m['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img max-h-64 max-w-full cursor-pointer rounded-xl object-cover">
                         <?php if (!empty($m['body'])): ?>
-                            <p class="mt-1.5 whitespace-pre-wrap break-words"><?= htmlspecialchars($m['body'], ENT_QUOTES, 'UTF-8') ?></p>
+                            <p class="mt-1.5 whitespace-pre-wrap break-words"><?= higoffe_linkify_chat((string) $m['body']) ?></p>
                         <?php endif; ?>
                     <?php else: ?>
-                        <p class="whitespace-pre-wrap break-words"><?= htmlspecialchars($m['body'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="whitespace-pre-wrap break-words"><?= higoffe_linkify_chat((string) ($m['body'] ?? '')) ?></p>
                     <?php endif; ?>
 
                     <?php if ($time_label !== ''): ?>
