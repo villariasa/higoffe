@@ -56,15 +56,33 @@ try {
          FROM posts p
          WHERE p.is_deleted = FALSE AND p.visibility = 'public' AND p.image_url IS NOT NULL AND p.image_url != ''
          ORDER BY p.created_at DESC
-         LIMIT 6"
+         LIMIT 30"
     )->fetchAll();
 
     if (!empty($showcase_posts)) {
+        shuffle($showcase_posts);
         $showcase_images = (new PostImage($pdo))->getForPosts(array_column($showcase_posts, 'post_id'));
     }
     $community_count = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE is_suspended = FALSE")->fetchColumn();
 } catch (Throwable $e) {
     $showcase_posts = [];
+}
+
+$showcase_pool = [];
+foreach ($showcase_posts as $sp) {
+    $pid = (int) $sp['post_id'];
+    $imgs = array_values(array_filter(array_map(fn($r) => (string) ($r['image_url'] ?? ''), $showcase_images[$pid] ?? [])));
+    if (empty($imgs) && !empty($sp['image_url'])) {
+        $imgs = [(string) $sp['image_url']];
+    }
+    $showcase_pool[] = [
+        'caption'       => (string) ($sp['caption'] ?? ''),
+        'image_url'     => (string) ($sp['image_url'] ?? ''),
+        'second_image'  => (string) ($imgs[1] ?? $sp['image_url'] ?? ''),
+        'extra_count'   => max(1, count($imgs) - 1),
+        'like_count'    => max(12, (int) ($sp['like_count'] ?? 0)),
+        'comment_count' => max(3, (int) ($sp['comment_count'] ?? 0)),
+    ];
 }
 
 $p1 = $showcase_posts[0] ?? null;
@@ -153,7 +171,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="relative h-[430px] w-full max-w-[390px]">
                 <!-- Top-Left Post Card -->
                 <?php if ($p1): ?>
-                    <div class="absolute left-0 top-2 z-20 w-[235px] -rotate-2 rounded-2xl border border-stone-100 bg-white p-3 shadow-xl">
+                    <div id="sc-card-1" class="absolute left-0 top-2 z-20 w-[235px] -rotate-2 rounded-2xl border border-stone-100 bg-white p-3 shadow-xl transition-opacity duration-500">
                         <div class="mb-2 flex items-center gap-2">
                             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-coffee text-xs text-white">☕</span>
                             <div class="min-w-0">
@@ -161,24 +179,22 @@ require_once __DIR__ . '/../includes/header.php';
                                 <p class="text-[9px] text-stone-400">Community feed &middot; Public</p>
                             </div>
                         </div>
-                        <?php if (!empty($p1['caption'])): ?>
-                            <p class="mb-2 line-clamp-2 text-[11px] text-stone-700"><?= htmlspecialchars($p1['caption'], ENT_QUOTES, 'UTF-8') ?></p>
-                        <?php endif; ?>
+                        <p id="sc-1-cap" class="mb-2 line-clamp-2 text-[11px] text-stone-700 <?= empty($p1['caption']) ? 'hidden' : '' ?>"><?= htmlspecialchars($p1['caption'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
                         <div class="h-28 w-full overflow-hidden rounded-xl bg-stone-100">
-                            <img src="<?= htmlspecialchars($p1['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                            <img id="sc-1-img" src="<?= htmlspecialchars($p1['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
                         </div>
                         <div class="mt-2 flex items-center gap-3 text-[10px] font-semibold text-stone-400">
-                            <span class="text-accent">&#9829; <?= max(12, (int) $p1['like_count']) ?></span>
-                            <span>&#128172; <?= max(3, (int) $p1['comment_count']) ?></span>
+                            <span class="text-accent">&#9829; <span id="sc-1-likes"><?= max(12, (int) $p1['like_count']) ?></span></span>
+                            <span>&#128172; <span id="sc-1-comments"><?= max(3, (int) $p1['comment_count']) ?></span></span>
                         </div>
                     </div>
                 <?php endif; ?>
 
                 <!-- Right Vertical Feature Card -->
                 <?php if ($p2): ?>
-                    <div class="absolute right-0 top-14 z-10 w-[165px] rotate-2 rounded-2xl border border-stone-100 bg-white p-1.5 shadow-xl">
+                    <div id="sc-card-2" class="absolute right-0 top-14 z-10 w-[165px] rotate-2 rounded-2xl border border-stone-100 bg-white p-1.5 shadow-xl transition-opacity duration-500">
                         <div class="relative h-56 w-full overflow-hidden rounded-xl bg-stone-100">
-                            <img src="<?= htmlspecialchars($p2['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                            <img id="sc-2-img" src="<?= htmlspecialchars($p2['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
                             <span class="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">Fresh</span>
                         </div>
                         <span class="absolute -bottom-3 -right-2 flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white shadow-lg">
@@ -189,7 +205,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Bottom Multi-Image Post Card -->
                 <?php if ($p3): ?>
-                    <div class="absolute bottom-2 left-4 z-30 w-[245px] -rotate-1 rounded-2xl border border-stone-100 bg-white p-3 shadow-xl">
+                    <div id="sc-card-3" class="absolute bottom-2 left-4 z-30 w-[245px] -rotate-1 rounded-2xl border border-stone-100 bg-white p-3 shadow-xl transition-opacity duration-500">
                         <div class="mb-2 flex items-center gap-2">
                             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs text-accent">✨</span>
                             <div class="min-w-0">
@@ -197,16 +213,14 @@ require_once __DIR__ . '/../includes/header.php';
                                 <p class="text-[9px] text-stone-400">Recently shared</p>
                             </div>
                         </div>
-                        <?php if (!empty($p3['caption'])): ?>
-                            <p class="mb-2 line-clamp-1 text-[11px] text-stone-700"><?= htmlspecialchars($p3['caption'], ENT_QUOTES, 'UTF-8') ?></p>
-                        <?php endif; ?>
+                        <p id="sc-3-cap" class="mb-2 line-clamp-1 text-[11px] text-stone-700 <?= empty($p3['caption']) ? 'hidden' : '' ?>"><?= htmlspecialchars($p3['caption'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
                         <div class="grid grid-cols-2 gap-1.5">
                             <div class="h-20 overflow-hidden rounded-lg bg-stone-100">
-                                <img src="<?= htmlspecialchars($p3_img_a, ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                                <img id="sc-3-img-a" src="<?= htmlspecialchars($p3_img_a, ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
                             </div>
                             <div class="relative h-20 overflow-hidden rounded-lg bg-stone-100">
-                                <img src="<?= htmlspecialchars($p3_img_b, ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
-                                <span class="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-extrabold text-white">+2</span>
+                                <img id="sc-3-img-b" src="<?= htmlspecialchars($p3_img_b, ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                                <span id="sc-3-extra" class="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-extrabold text-white">+2</span>
                             </div>
                         </div>
                     </div>
@@ -293,4 +307,64 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <script src="/includes/password_toggle.js"></script>
+<script>
+// Rotate anonymous showcase posts smoothly every 6 seconds without page reload
+(function () {
+    const pool = <?= json_encode($showcase_pool, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
+    if (!Array.isArray(pool) || pool.length < 4) return;
+    let offset = 0;
+
+    function swapCard(cardId, fn) {
+        const card = document.getElementById(cardId);
+        if (!card) return;
+        card.style.opacity = '0.25';
+        setTimeout(function () {
+            fn();
+            card.style.opacity = '1';
+        }, 260);
+    }
+
+    const timer = setInterval(function () {
+        if (!document.getElementById('sc-card-1')) { clearInterval(timer); return; }
+        if (document.hidden) return;
+        offset = (offset + 3) % pool.length;
+        const a = pool[offset % pool.length];
+        const b = pool[(offset + 1) % pool.length];
+        const c = pool[(offset + 2) % pool.length];
+
+        swapCard('sc-card-1', function () {
+            const cap = document.getElementById('sc-1-cap');
+            if (cap) {
+                cap.textContent = a.caption || '';
+                cap.classList.toggle('hidden', !a.caption);
+            }
+            const img = document.getElementById('sc-1-img');
+            if (img) img.src = a.image_url;
+            const likes = document.getElementById('sc-1-likes');
+            if (likes) likes.textContent = a.like_count;
+            const comments = document.getElementById('sc-1-comments');
+            if (comments) comments.textContent = a.comment_count;
+        });
+
+        swapCard('sc-card-2', function () {
+            const img = document.getElementById('sc-2-img');
+            if (img) img.src = b.image_url;
+        });
+
+        swapCard('sc-card-3', function () {
+            const cap = document.getElementById('sc-3-cap');
+            if (cap) {
+                cap.textContent = c.caption || '';
+                cap.classList.toggle('hidden', !c.caption);
+            }
+            const imgA = document.getElementById('sc-3-img-a');
+            const imgB = document.getElementById('sc-3-img-b');
+            const ext  = document.getElementById('sc-3-extra');
+            if (imgA) imgA.src = c.image_url;
+            if (imgB) imgB.src = c.second_image || c.image_url;
+            if (ext) ext.textContent = '+' + (c.extra_count || 1);
+        });
+    }, 6000);
+})();
+</script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

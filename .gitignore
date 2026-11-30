@@ -4,5 +4,6 @@ config/upload_credentials.php
 config/paymongo_credentials.php
 config/google_credentials.php
 .env
+client_secret_*.json
 .wrangler/
 reference-*.png
