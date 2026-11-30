@@ -2,6 +2,7 @@ config/db_credentials.php
 config/smtp_credentials.php
 config/upload_credentials.php
 config/paymongo_credentials.php
+config/google_credentials.php
 .env
 .wrangler/
 reference-*.png

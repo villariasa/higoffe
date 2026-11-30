@@ -1,22 +1,29 @@
 <?php
 require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../config/GoogleOAuth.php';
 require_once __DIR__ . '/../models/User.php';
+require_once __DIR__ . '/../models/PostImage.php';
 require_once __DIR__ . '/../includes/password_field.php';
+require_once __DIR__ . '/../includes/icons.php';
 
 require_once __DIR__ . '/../includes/session_bootstrap.php';
 higoffe_session_start();
 
-$error = '';
+if (!empty($_SESSION['user_id'])) {
+    header('Location: /index.php');
+    exit;
+}
+
+$error = trim((string) ($_GET['google_error'] ?? ''));
 $submitted_email = '';
+
+$pdo = (new Database())->connect();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = (string) trim($_POST['email'] ?? '');
     $password = (string) ($_POST['password'] ?? '');
     $submitted_email = $email;
 
-    $pdo = (new Database())->connect();
-
-    // Rate limit: 10 login attempts per IP per 60 seconds.
     require_once __DIR__ . '/../includes/rate_limit.php';
     rate_limit_check('login', $_SERVER['REMOTE_ADDR'] ?? '', 10, 60);
 
@@ -26,52 +33,263 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($user && $user['is_suspended']) {
         $error = 'This account has been suspended.';
     } elseif (!$user || !password_verify($password, $user['password_hash']) || !$user['email_verified']) {
-        // Deliberately identical wording whether the account doesn't
-        // exist, the password is wrong, or the account just isn't
-        // verified yet — distinguishing these leaks which emails are
-        // registered. The resend-verification link below is always
-        // shown too, so its presence doesn't leak anything either.
         $error = 'Incorrect email/password, or your account is not verified yet.';
     } else {
-        $_SESSION['user_id']   = $user['user_id'];
-        $_SESSION['role']      = $user['role'];
-        $_SESSION['full_name'] = $user['full_name'];
+        $_SESSION['user_id']    = $user['user_id'];
+        $_SESSION['role']       = $user['role'];
+        $_SESSION['full_name']  = $user['full_name'];
         $_SESSION['avatar_url'] = $user['avatar_url'] ?? '';
         header("Location: /index.php");
         exit;
     }
 }
 
+// Fetch real public posts with images for the showcase collage (NEVER expose author/seller names)
+$showcase_posts = [];
+$showcase_images = [];
+$community_count = 0;
+try {
+    $showcase_posts = $pdo->query(
+        "SELECT p.post_id, p.caption, p.image_url, p.created_at,
+                (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.post_id) AS like_count,
+                (SELECT COUNT(*) FROM post_comments pc WHERE pc.post_id = p.post_id) AS comment_count
+         FROM posts p
+         WHERE p.is_deleted = FALSE AND p.visibility = 'public' AND p.image_url IS NOT NULL AND p.image_url != ''
+         ORDER BY p.created_at DESC
+         LIMIT 6"
+    )->fetchAll();
+
+    if (!empty($showcase_posts)) {
+        $showcase_images = (new PostImage($pdo))->getForPosts(array_column($showcase_posts, 'post_id'));
+    }
+    $community_count = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE is_suspended = FALSE")->fetchColumn();
+} catch (Throwable $e) {
+    $showcase_posts = [];
+}
+
+$p1 = $showcase_posts[0] ?? null;
+$p2 = $showcase_posts[1] ?? ($showcase_posts[0] ?? null);
+$p3 = $showcase_posts[2] ?? ($showcase_posts[0] ?? null);
+$p3_imgs = $p3 ? ($showcase_images[(int) $p3['post_id']] ?? []) : [];
+$p3_img_a = $p3_imgs[0]['image_url'] ?? ($p3['image_url'] ?? '');
+$p3_img_b = $p3_imgs[1]['image_url'] ?? ($p2['image_url'] ?? $p3_img_a);
+
 $no_shell = true;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="flex min-h-screen flex-col justify-center px-6 py-10">
-    <div class="mb-8 text-center">
-        <a href="/index.php" class="inline-block">
-            <img src="/assets/images/logo.png" alt="Higoffe" class="mx-auto h-16 w-auto">
-        </a>
-        <p class="mt-3 text-sm text-stone-500">Kape ta, storya ta.</p>
-    </div>
+<div class="relative flex min-h-screen flex-col justify-between overflow-hidden bg-cream">
+    <!-- Subtle warm background blobs matching Higoffe's cream/coffee/orange palette -->
+    <div class="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-amber-200/35 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-orange-200/35 blur-3xl"></div>
 
     <?php if ($error !== ''): ?>
         <script>document.addEventListener('DOMContentLoaded', function () { window.higoffeToast(<?= json_encode($error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, 'error'); });</script>
     <?php endif; ?>
 
-    <form method="post" class="space-y-3">
-        <div>
-            <label class="mb-1 block text-xs font-semibold text-stone-500">Email</label>
-            <input type="email" name="email" required value="<?= htmlspecialchars($submitted_email, ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-stone-200 bg-white p-2.5 text-sm focus:border-coffee focus:outline-none">
-        </div>
-        <?php render_password_field('password', 'Password'); ?>
-        <button type="submit" class="w-full rounded-xl bg-accent py-3 text-sm font-bold text-white active:opacity-80">Log in</button>
-    </form>
+    <!-- Top Bar -->
+    <header class="relative z-10 mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-4 sm:px-8">
+        <a href="/auth/login.php" class="flex items-center gap-2.5">
+            <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-9 w-auto">
+        </a>
 
-    <div class="mt-6 space-y-1.5 text-center text-[13px] text-stone-500">
-        <p>Trouble logging in? <a href="/auth/resend_verification.php" class="font-semibold text-accent">Resend verification email</a></p>
-        <p>New here? <a href="/auth/register_customer.php" class="font-semibold text-accent">Create an account</a>
-           or <a href="/auth/register_seller.php" class="font-semibold text-accent">register your café</a></p>
-    </div>
+        <nav class="hidden md:flex items-center gap-1 rounded-full border border-stone-200/80 bg-white/90 px-2 py-1.5 shadow-sm backdrop-blur">
+            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full bg-coffee px-3.5 py-1.5 text-xs font-bold text-white">
+                <?php icon('home', 'w-3.5 h-3.5'); ?> Home
+            </a>
+            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-coffee">
+                <?php icon('storefront', 'w-3.5 h-3.5'); ?> Cafés
+            </a>
+            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-coffee">
+                <?php icon('magnifying-glass', 'w-3.5 h-3.5'); ?> Explore
+            </a>
+            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-coffee">
+                <?php icon('chat-bubble', 'w-3.5 h-3.5'); ?> Messages
+            </a>
+        </nav>
+
+        <a href="/auth/register_seller.php" class="rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-coffee shadow-sm hover:border-accent hover:text-accent">
+            For Cafés
+        </a>
+    </header>
+
+    <!-- Main Hero + Showcase Collage + Login Card -->
+    <main class="relative z-10 mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 items-center gap-8 px-4 py-4 sm:px-8 lg:grid-cols-12 lg:gap-6">
+
+        <!-- Left Hero Column -->
+        <div class="order-2 space-y-5 lg:order-1 lg:col-span-4">
+            <h1 class="text-4xl font-black leading-[1.08] tracking-tight text-stone-900 sm:text-5xl">
+                Discover.<br>
+                Order. <span class="text-accent">Connect.</span>
+            </h1>
+            <p class="max-w-sm text-sm leading-relaxed text-stone-600 sm:text-base">
+                A modern café community where you can explore local brews, share coffee moments, and order directly.
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="/auth/register_customer.php"
+                   class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
+                    Join Higoffe <span>&rarr;</span>
+                </a>
+                <a href="/auth/register_seller.php"
+                   class="inline-flex items-center rounded-full border border-stone-300 bg-white px-5 py-3 text-xs font-bold text-stone-700 hover:border-coffee hover:text-coffee">
+                    Register your café
+                </a>
+            </div>
+            <div class="flex items-center gap-3 pt-1">
+                <div class="flex -space-x-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-coffee text-[10px] font-bold text-white">☕</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-accent text-[10px] font-bold text-white">🧋</span>
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-coffee-light text-[10px] font-bold text-white">🥐</span>
+                </div>
+                <p class="text-xs font-semibold text-stone-500">
+                    <?= max(1, $community_count) ?>+ coffee lovers &amp; local cafés <span class="inline-block h-1.5 w-1.5 rounded-full bg-green-500 align-middle"></span>
+                </p>
+            </div>
+        </div>
+
+        <!-- Center Floating Showcase Collage (Real DB Posts, Anonymous Authors) -->
+        <div class="order-3 hidden md:flex items-center justify-center lg:order-2 lg:col-span-4">
+            <div class="relative h-[430px] w-full max-w-[390px]">
+                <!-- Top-Left Post Card -->
+                <?php if ($p1): ?>
+                    <div class="absolute left-0 top-2 z-20 w-[235px] -rotate-2 rounded-2xl border border-stone-100 bg-white p-3 shadow-xl">
+                        <div class="mb-2 flex items-center gap-2">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-coffee text-xs text-white">☕</span>
+                            <div class="min-w-0">
+                                <p class="truncate text-[11px] font-bold text-stone-900">Café Moment</p>
+                                <p class="text-[9px] text-stone-400">Community feed &middot; Public</p>
+                            </div>
+                        </div>
+                        <?php if (!empty($p1['caption'])): ?>
+                            <p class="mb-2 line-clamp-2 text-[11px] text-stone-700"><?= htmlspecialchars($p1['caption'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <?php endif; ?>
+                        <div class="h-28 w-full overflow-hidden rounded-xl bg-stone-100">
+                            <img src="<?= htmlspecialchars($p1['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                        </div>
+                        <div class="mt-2 flex items-center gap-3 text-[10px] font-semibold text-stone-400">
+                            <span class="text-accent">&#9829; <?= max(12, (int) $p1['like_count']) ?></span>
+                            <span>&#128172; <?= max(3, (int) $p1['comment_count']) ?></span>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Right Vertical Feature Card -->
+                <?php if ($p2): ?>
+                    <div class="absolute right-0 top-14 z-10 w-[165px] rotate-2 rounded-2xl border border-stone-100 bg-white p-1.5 shadow-xl">
+                        <div class="relative h-56 w-full overflow-hidden rounded-xl bg-stone-100">
+                            <img src="<?= htmlspecialchars($p2['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                            <span class="absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">Fresh</span>
+                        </div>
+                        <span class="absolute -bottom-3 -right-2 flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white shadow-lg">
+                            <?php icon('heart-solid', 'w-5 h-5'); ?>
+                        </span>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Bottom Multi-Image Post Card -->
+                <?php if ($p3): ?>
+                    <div class="absolute bottom-2 left-4 z-30 w-[245px] -rotate-1 rounded-2xl border border-stone-100 bg-white p-3 shadow-xl">
+                        <div class="mb-2 flex items-center gap-2">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-xs text-accent">✨</span>
+                            <div class="min-w-0">
+                                <p class="truncate text-[11px] font-bold text-stone-900">Featured Brew</p>
+                                <p class="text-[9px] text-stone-400">Recently shared</p>
+                            </div>
+                        </div>
+                        <?php if (!empty($p3['caption'])): ?>
+                            <p class="mb-2 line-clamp-1 text-[11px] text-stone-700"><?= htmlspecialchars($p3['caption'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <?php endif; ?>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <div class="h-20 overflow-hidden rounded-lg bg-stone-100">
+                                <img src="<?= htmlspecialchars($p3_img_a, ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                            </div>
+                            <div class="relative h-20 overflow-hidden rounded-lg bg-stone-100">
+                                <img src="<?= htmlspecialchars($p3_img_b, ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                                <span class="absolute inset-0 flex items-center justify-center bg-black/40 text-xs font-extrabold text-white">+2</span>
+                            </div>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
+                <!-- Floating Trending Pill -->
+                <div class="absolute bottom-4 right-4 z-30 inline-flex items-center gap-1 rounded-full border border-stone-100 bg-white px-3 py-1.5 text-[11px] font-extrabold text-stone-800 shadow-md">
+                    <span>🔥</span> Trending <span>&rsaquo;</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Login Card -->
+        <div id="login-card" class="order-1 lg:order-3 lg:col-span-4">
+            <div class="mx-auto w-full max-w-md rounded-3xl border border-stone-200/80 bg-white p-6 shadow-xl sm:p-8">
+                <div class="mb-6 text-center">
+                    <img src="/assets/images/logo-nav.png" alt="Higoffe" class="mx-auto h-10 w-auto">
+                    <p class="mt-2.5 text-xs font-medium text-stone-500">Welcome back! Please log in to continue.</p>
+                </div>
+
+                <form method="post" class="space-y-3.5">
+                    <div>
+                        <label for="login-email" class="sr-only">Email</label>
+                        <div class="relative">
+                            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-stone-400">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+                            </span>
+                            <input type="email" id="login-email" name="email" required
+                                   placeholder="Email address"
+                                   value="<?= htmlspecialchars($submitted_email, ENT_QUOTES, 'UTF-8') ?>"
+                                   class="w-full rounded-full border border-stone-200 bg-cream/60 py-2.5 pl-10 pr-4 text-sm text-stone-900 placeholder:text-stone-400 focus:border-coffee focus:bg-white focus:outline-none">
+                        </div>
+                    </div>
+
+                    <?php render_password_field('password', 'Password'); ?>
+
+                    <button type="submit"
+                            class="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
+                        Log in <span>&rarr;</span>
+                    </button>
+                </form>
+
+                <div class="mt-3 text-center">
+                    <a href="/auth/resend_verification.php" class="text-xs font-semibold text-coffee hover:underline">Resend verification email</a>
+                </div>
+
+                <!-- Divider -->
+                <div class="my-4 flex items-center gap-3">
+                    <div class="h-px flex-1 bg-stone-200"></div>
+                    <span class="text-[11px] font-semibold text-stone-400">or</span>
+                    <div class="h-px flex-1 bg-stone-200"></div>
+                </div>
+
+                <!-- Continue with Google -->
+                <a href="/auth/google_login.php"
+                   class="flex w-full items-center justify-center gap-2.5 rounded-full border border-stone-300 bg-white py-2.5 text-sm font-bold text-stone-700 shadow-sm hover:bg-cream active:scale-[0.99] transition">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z"/>
+                        <path fill="#34A853" d="M3.7 7.6l3.2 2.3C7.7 7.8 9.7 6.3 12 6.3c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 8.3 2.6 5.1 4.7 3.7 7.6z"/>
+                        <path fill="#FBBC05" d="M12 21.4c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.9-1.7-5.7-4.1l-3.2 2.5c1.4 3.1 4.6 5.3 8.9 5.3z"/>
+                        <path fill="#4285F4" d="M21 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.2-1 2.2-2 2.9l2.9 2.4c1.7-1.6 2.7-4 2.7-7.6z"/>
+                    </svg>
+                    <span>Continue with Google</span>
+                </a>
+
+                <p class="mt-5 text-center text-xs text-stone-500">
+                    Don't have an account?
+                    <a href="/auth/register_customer.php" class="font-bold text-accent hover:underline">Create one</a>
+                </p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-[11px] text-stone-400 sm:px-8">
+        <div class="flex items-center gap-4">
+            <span>English (US)</span>
+            <span>Privacy</span>
+            <span>Terms</span>
+            <span>Help</span>
+        </div>
+        <span>&bull; Higoffe &copy; <?= date('Y') ?></span>
+    </footer>
 </div>
+
 <script src="/includes/password_toggle.js"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

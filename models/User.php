@@ -22,6 +22,46 @@ class User {
         return $stmt->fetch();
     }
 
+    public function getByGoogleId(string $google_id) {
+        $sql = "SELECT * FROM users WHERE google_id = :google_id";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(["google_id" => $google_id]);
+        return $stmt->fetch();
+    }
+
+    public function linkGoogleId(int $user_id, string $google_id, string $avatar_url = ''): void {
+        $sql = "UPDATE users
+                SET google_id = :google_id,
+                    email_verified = TRUE,
+                    avatar_url = CASE WHEN (avatar_url IS NULL OR avatar_url = '') AND :avatar_url != '' THEN :avatar_url2 ELSE avatar_url END
+                WHERE user_id = :user_id";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            "google_id"   => $google_id,
+            "avatar_url"  => $avatar_url,
+            "avatar_url2" => $avatar_url,
+            "user_id"     => $user_id,
+        ]);
+    }
+
+    public function createFromGoogle(string $role, string $full_name, string $email, string $google_id, string $avatar_url = ''): int {
+        $password_hash = password_hash(bin2hex(random_bytes(24)), PASSWORD_DEFAULT);
+        $user_id = IdGenerator::next($this->pdo, 'users', 'user_id');
+        $sql = "INSERT INTO users (user_id, role, full_name, email, password_hash, phone, google_id, avatar_url, email_verified)
+                VALUES (:user_id, :role, :full_name, :email, :password_hash, '', :google_id, :avatar_url, TRUE)";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            "user_id"       => $user_id,
+            "role"          => $role,
+            "full_name"     => $full_name,
+            "email"         => $email,
+            "password_hash" => $password_hash,
+            "google_id"     => $google_id,
+            "avatar_url"    => $avatar_url,
+        ]);
+        return $user_id;
+    }
+
     public function create(string $role, string $full_name, string $email, string $password, string $phone = '') {
         $password_hash = password_hash($password, PASSWORD_DEFAULT);
         $user_id = IdGenerator::next($this->pdo, 'users', 'user_id');
