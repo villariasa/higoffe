@@ -75,6 +75,7 @@ $p3_img_a = $p3_imgs[0]['image_url'] ?? ($p3['image_url'] ?? '');
 $p3_img_b = $p3_imgs[1]['image_url'] ?? ($p2['image_url'] ?? $p3_img_a);
 
 $no_shell = true;
+$full_width = true;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 

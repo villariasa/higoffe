@@ -39,6 +39,7 @@ $current_role = $_SESSION['role'] ?? null;
 $page_title = $page_title ?? null;
 $back_url = $back_url ?? '/index.php';
 $no_shell = $no_shell ?? false;
+$full_width = $full_width ?? false;
 $is_admin = $current_role === 'admin';
 $is_app_user = $current_role === 'customer' || $current_role === 'seller';
 
@@ -202,7 +203,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 </head>
 <body class="bg-stone-200 text-stone-800"<?= !empty($wants_location) ? ' data-wants-location="1"' : '' ?>>
 
-<div class="relative mx-auto min-h-screen w-full bg-cream <?= $is_admin ? 'max-w-none lg:grid lg:grid-cols-[240px_minmax(0,1fr)]' : ($is_app_user ? 'max-w-md shadow-xl lg:max-w-none lg:shadow-none' : 'max-w-md shadow-xl') ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
+<div class="relative mx-auto min-h-screen w-full bg-cream <?= $is_admin ? 'max-w-none lg:grid lg:grid-cols-[240px_minmax(0,1fr)]' : ($full_width ? 'max-w-none shadow-none' : ($is_app_user ? 'max-w-md shadow-xl lg:max-w-none lg:shadow-none' : 'max-w-md shadow-xl')) ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
 
 <?php if ($is_admin): ?>
     <!-- Admin sidebar (desktop) -->
