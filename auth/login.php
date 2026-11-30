@@ -112,21 +112,6 @@ require_once __DIR__ . '/../includes/header.php';
             <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-9 w-auto">
         </a>
 
-        <nav class="hidden md:flex items-center gap-1 rounded-full border border-stone-200/80 bg-white/90 px-2 py-1.5 shadow-sm backdrop-blur">
-            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full bg-coffee px-3.5 py-1.5 text-xs font-bold text-white">
-                <?php icon('home', 'w-3.5 h-3.5'); ?> Home
-            </a>
-            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-coffee">
-                <?php icon('storefront', 'w-3.5 h-3.5'); ?> Cafés
-            </a>
-            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-coffee">
-                <?php icon('magnifying-glass', 'w-3.5 h-3.5'); ?> Explore
-            </a>
-            <a href="#login-card" class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-stone-600 hover:text-coffee">
-                <?php icon('chat-bubble', 'w-3.5 h-3.5'); ?> Messages
-            </a>
-        </nav>
-
         <a href="/auth/register_seller.php" class="rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-coffee shadow-sm hover:border-accent hover:text-accent">
             For Cafés
         </a>
