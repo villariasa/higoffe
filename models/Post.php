@@ -14,7 +14,7 @@ class Post {
     // if the post has one, like count, comment count, and whether the
     // viewer already liked it. A post is either café-authored (cafe_id
     // set, authored by the owner) or a personal post (cafe_id NULL).
-    public function getFeed(int $viewer_user_id, ?int $only_cafe_id = null, ?int $only_author_id = null) {
+    public function getFeed(int $viewer_user_id, ?int $only_cafe_id = null, ?int $only_author_id = null, int $limit = 30) {
         $sql = "SELECT p.*,
                        u.full_name AS author_name, u.avatar_url AS author_avatar_url,
                        c.cafe_name, c.logo_url,
@@ -51,7 +51,7 @@ class Post {
             $params["author_id"] = $only_author_id;
         }
         $sql .= " WHERE " . implode(" AND ", $conditions);
-        $sql .= " ORDER BY p.created_at DESC";
+        $sql .= " ORDER BY p.created_at DESC LIMIT " . max(1, min(100, $limit));
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();

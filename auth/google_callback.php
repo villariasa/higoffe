@@ -22,7 +22,20 @@ if ($accessToken === '') {
     exit;
 }
 
-$profile = GoogleOAuth::fetchUserInfo($accessToken);
+// Decode id_token JWT directly from Google's HTTPS token response to avoid an extra round-trip
+$profile = null;
+if (!empty($tokenData['id_token'])) {
+    $parts = explode('.', (string) $tokenData['id_token']);
+    if (count($parts) === 3) {
+        $payload = json_decode(base64_decode(strtr($parts[1], '-_', '+/')), true);
+        if (is_array($payload) && !empty($payload['sub']) && !empty($payload['email'])) {
+            $profile = $payload;
+        }
+    }
+}
+if (!$profile) {
+    $profile = GoogleOAuth::fetchUserInfo($accessToken);
+}
 $googleId = (string) ($profile['sub'] ?? '');
 $email    = strtolower(trim((string) ($profile['email'] ?? '')));
 $name     = trim((string) ($profile['name'] ?? 'Higoffe User'));
@@ -55,7 +68,7 @@ if ($user) {
     $_SESSION['role']       = $user['role'];
     $_SESSION['full_name']  = $user['full_name'];
     $_SESSION['avatar_url'] = $user['avatar_url'] ?? '';
-    header('Location: /index.php');
+    header('Location: ' . ($user['role'] === 'admin' ? '/admin/index.php' : '/feed/index.php'));
     exit;
 }
 

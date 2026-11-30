@@ -36,13 +36,10 @@ $userFollowModel = new UserFollow($pdo);
 $suggested_users = $userFollowModel->getSuggestions((int) $_SESSION['user_id'], 5);
 
 $postModel = new Post($pdo);
-$posts = $postModel->getFeed((int) $_SESSION['user_id']);
+$posts = $postModel->getFeed((int) $_SESSION['user_id'], null, null, 30);
 
 $commentModel = new PostComment($pdo);
-$comments_by_post = [];
-foreach ($posts as $post) {
-    $comments_by_post[$post['post_id']] = $commentModel->getForPost((int) $post['post_id']);
-}
+$comments_by_post = $commentModel->getForPosts(array_column($posts, 'post_id'));
 
 $postImageModel = new PostImage($pdo);
 $images_by_post = $postImageModel->getForPosts(array_column($posts, 'post_id'));

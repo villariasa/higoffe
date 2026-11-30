@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['role']       = $user['role'];
         $_SESSION['full_name']  = $user['full_name'];
         $_SESSION['avatar_url'] = $user['avatar_url'] ?? '';
-        header("Location: /index.php");
+        header("Location: " . ($user['role'] === 'admin' ? '/admin/index.php' : '/feed/index.php'));
         exit;
     }
 }
