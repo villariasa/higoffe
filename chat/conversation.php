@@ -961,7 +961,19 @@ require_once __DIR__ . '/../includes/header.php';
         btn.addEventListener('click', () => sendText(btn.dataset.msg));
     });
 
-    list.scrollTop = list.scrollHeight;
+    function scrollToBottom() {
+        list.scrollTop = list.scrollHeight;
+    }
+
+    let initialPin = true;
+    setTimeout(() => { initialPin = false; }, 2000);
+    list.addEventListener('load', () => {
+        if (initialPin || isNearBottom()) scrollToBottom();
+    }, true);
+
+    scrollToBottom();
+    requestAnimationFrame(scrollToBottom);
+    document.addEventListener('turbo:load', scrollToBottom);
     poll();
     const pollTimer = setInterval(poll, 2500);
 })();
