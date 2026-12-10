@@ -103,10 +103,10 @@
                 product.sizes.map((s, idx) => `
                     <label class="flex items-center justify-between rounded-xl border border-line px-3 py-2 text-xs cursor-pointer">
                         <span class="flex items-center gap-2">
-                            <input type="radio" name="ms-size" value="${s.size_id}" data-delta="${s.price_delta}" ${idx === 0 ? 'checked' : ''}>
+                            <input type="radio" name="ms-size" value="${s.size_id}" data-delta="${s.price_addon}" ${idx === 0 ? 'checked' : ''}>
                             <span>${esc(s.size_label)}</span>
                         </span>
-                        <span class="font-bold text-muted">+&#8369;${Number(s.price_delta).toFixed(2)}</span>
+                        <span class="font-bold text-muted">+&#8369;${Number(s.price_addon).toFixed(2)}</span>
                     </label>
                 `).join('');
         } else {

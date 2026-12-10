@@ -19,8 +19,8 @@ foreach ($menu_products as $mp) {
         'description'  => $mp['description'] ?? '',
         'base_price'   => (float) $mp['base_price'],
         'image_url'    => $mp['image_url'] ?? '',
-        'sizes'        => $menu_sizeModel->getForProduct($pid),
-        'addons'       => $menu_addonModel->getForProduct($pid),
+        'sizes'        => $menu_sizeModel->getByProduct($pid),
+        'addons'       => $menu_addonModel->getByProduct($pid),
     ];
 }
 ?>

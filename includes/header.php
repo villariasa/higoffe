@@ -379,7 +379,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
     </aside>
 <?php endif; ?>
 
-<div class="min-w-0 <?= $is_app_user ? 'lg:pb-10' : '' ?>">
+<div class="min-w-0 <?= ($is_app_user && empty($hide_bottom_nav)) ? 'lg:pb-10' : '' ?>">
 <?php if (!$no_shell): ?>
     <?php if ($page_title !== null): ?>
         <!-- Mobile sub-page top bar: back + title -->

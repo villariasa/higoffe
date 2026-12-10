@@ -116,14 +116,14 @@ $hide_bottom_nav = true;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="lg:grid lg:h-[calc(100vh-1.5rem)] lg:grid-cols-[290px_minmax(0,1fr)_330px] lg:gap-0 lg:px-4 lg:pt-3">
-    <!-- Pane 1: Desktop Inbox List -->
-    <div class="hidden lg:block lg:overflow-hidden lg:rounded-l-2xl lg:border lg:border-line lg:bg-surface">
+<div class="lg:grid lg:h-[100dvh] lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[260px_minmax(0,1fr)_320px] lg:gap-0 lg:p-3">
+    <!-- Pane 1: Desktop Inbox List (xl+ only so lg stays spacious) -->
+    <div class="hidden xl:block xl:overflow-hidden xl:rounded-l-2xl xl:border xl:border-line xl:bg-surface">
         <?php $active_conversation_id = $conversation_id; include __DIR__ . '/_conversation_list.php'; ?>
     </div>
 
     <!-- Pane 2: Center Chat Stream -->
-    <div class="relative flex h-[100dvh] w-full flex-col bg-cream lg:h-full lg:border-y lg:border-line lg:bg-surface">
+    <div class="relative flex h-[100dvh] w-full flex-col bg-cream lg:h-full lg:overflow-hidden lg:rounded-l-2xl lg:border lg:border-line lg:bg-surface xl:rounded-l-none xl:border-l-0">
         <!-- Chat Top Bar -->
         <header class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface/95 px-2.5 py-2 backdrop-blur">
             <a href="<?= $back ?>" aria-label="Back" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface2">

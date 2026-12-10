@@ -75,7 +75,7 @@ foreach ($raw_items as $entry) {
 
     $unit_price = (float) $product['base_price'];
     if ($sid !== null) {
-        $sizes = $sizeModel->getForProduct($pid);
+        $sizes = $sizeModel->getByProduct($pid);
         $matchedSize = null;
         foreach ($sizes as $s) {
             if ((int) $s['size_id'] === $sid) {
@@ -84,7 +84,7 @@ foreach ($raw_items as $entry) {
             }
         }
         if ($matchedSize) {
-            $unit_price += (float) $matchedSize['price_delta'];
+            $unit_price += (float) $matchedSize['price_addon'];
         } else {
             $sid = null;
         }
@@ -92,7 +92,7 @@ foreach ($raw_items as $entry) {
 
     $valid_addons = [];
     if (!empty($aids)) {
-        $all_addons = $addonModel->getForProduct($pid);
+        $all_addons = $addonModel->getByProduct($pid);
         $byId = [];
         foreach ($all_addons as $a) {
             $byId[(int) $a['addon_id']] = $a;
