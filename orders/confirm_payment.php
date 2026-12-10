@@ -3,10 +3,13 @@ require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../models/Cafe.php';
 require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../models/Message.php';
+require_once __DIR__ . '/../models/Conversation.php';
+require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
-$order_id = (int) ($_POST['order_id'] ?? 0);
+$order_id  = (int) ($_POST['order_id'] ?? 0);
+$return_to = (string) ($_POST['return_to'] ?? '');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
@@ -16,12 +19,26 @@ $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
 if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
-    $success = $orderModel->confirmPayment($order_id);
+    $success = $orderModel->confirmPayment($order_id, (int) $_SESSION['user_id']);
     if ($success) {
-        $messageModel = new Message($pdo);
-        $messageModel->createSystem((int) $order['conversation_id'], (int) $_SESSION['user_id'], 'Payment confirmed. Thank you!');
+        $amt = '₱' . number_format((float) $order['total_amount'], 2);
+        $mid = (new Message($pdo))->createSystem(
+            (int) $order['conversation_id'],
+            (int) $_SESSION['user_id'],
+            "Bayad na: {$amt} (Order #{$order_id} verified) ✓"
+        );
+        (new Conversation($pdo))->touchLastMessageAt((int) $order['conversation_id'], $mid);
+        (new Notification($pdo))->create(
+            (int) $order['customer_user_id'],
+            "Payment confirmed for Order #{$order_id} ({$amt}).",
+            '/chat/conversation.php?id=' . (int) $order['conversation_id']
+        );
     }
 }
 
-header("Location: /orders/view.php?id={$order_id}");
+if ($return_to !== '' && $return_to[0] === '/' && (!isset($return_to[1]) || ($return_to[1] !== '/' && $return_to[1] !== '\\'))) {
+    header("Location: {$return_to}");
+} else {
+    header("Location: /orders/view.php?id={$order_id}");
+}
 exit;

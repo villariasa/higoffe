@@ -26,7 +26,7 @@ class OrderItem {
     }
 
     public function getForOrder(int $order_id) {
-        $sql = "SELECT oi.*, p.product_name, ps.size_label
+        $sql = "SELECT oi.*, p.product_name, p.image_url AS product_image_url, ps.size_label
                 FROM order_items oi
                 JOIN products p ON oi.product_id = p.product_id
                 LEFT JOIN product_sizes ps ON oi.size_id = ps.size_id

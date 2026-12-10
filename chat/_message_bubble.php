@@ -1,16 +1,27 @@
 <?php
 // Partial include — renders one message bubble with sender avatar grouping,
-// quoted reply context, reactions, and hover/tap interaction toolbar.
-// Expects $m, $user_id, $orderModel, $my_avatar, $my_name, $other_avatar,
-// $other_name, $reactions_by_msg, and $prev_sender_id in scope.
+// quoted reply context, reactions, itemized receipt cards, and session dividers.
 require_once __DIR__ . '/../includes/icons.php';
 require_once __DIR__ . '/../includes/components.php';
 
 if ($m['message_type'] === 'system') {
     $prev_sender_id = null;
-    ?>
-    <p class="py-0.5 text-center text-[11px] italic text-stone-400" data-message-id="<?= (int) $m['message_id'] ?>"><?= htmlspecialchars($m['body'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
-    <?php
+    $sysBody = (string) ($m['body'] ?? '');
+    if (stripos($sysBody, 'New inquiry') === 0) {
+        ?>
+        <div class="my-4 flex items-center gap-3" data-message-id="<?= (int) $m['message_id'] ?>">
+            <div class="h-px flex-1 bg-line"></div>
+            <span class="rounded-full border border-line bg-surface px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted"><?= htmlspecialchars($sysBody, ENT_QUOTES, 'UTF-8') ?></span>
+            <div class="h-px flex-1 bg-line"></div>
+        </div>
+        <?php
+    } else {
+        ?>
+        <div class="my-2 flex justify-center" data-message-id="<?= (int) $m['message_id'] ?>">
+            <span class="rounded-full bg-surface2 px-3 py-1 text-[11px] font-semibold text-muted"><?= htmlspecialchars($sysBody, ENT_QUOTES, 'UTF-8') ?></span>
+        </div>
+        <?php
+    }
     return;
 }
 
@@ -42,9 +53,11 @@ if (!function_exists('higoffe_linkify_chat')) {
         );
     }
 }
+
+$is_order_card = ($m['message_type'] === 'order_card' && !empty($m['order_id']));
 ?>
 <div id="msg-<?= $mid ?>"
-     class="msg-row group flex flex-col <?= $is_mine ? 'items-end' : 'items-start' ?> <?= $show_avatar ? 'mt-2' : 'mt-0.5' ?>"
+     class="msg-row group flex flex-col <?= $is_mine ? 'items-end' : 'items-start' ?> <?= $show_avatar ? 'mt-2.5' : 'mt-0.5' ?>"
      data-message-id="<?= $mid ?>"
      data-sender-id="<?= $sender_id ?>"
      data-sender-name="<?= htmlspecialchars($sender_name, ENT_QUOTES, 'UTF-8') ?>"
@@ -55,7 +68,6 @@ if (!function_exists('higoffe_linkify_chat')) {
      data-mine="<?= $is_mine ? '1' : '0' ?>">
 
     <div class="flex max-w-full items-end gap-2 <?= $is_mine ? 'flex-row-reverse' : 'flex-row' ?>">
-        <!-- Sender Avatar (shown on first message of each sender group, including image-only messages) -->
         <?php if ($show_avatar): ?>
             <div class="shrink-0">
                 <?php render_avatar($sender_avatar, $sender_name, 'w-7 h-7'); ?>
@@ -64,74 +76,73 @@ if (!function_exists('higoffe_linkify_chat')) {
             <div class="w-7 shrink-0"></div>
         <?php endif; ?>
 
-        <!-- Bubble + Action Toolbar wrapper -->
         <div class="flex items-center gap-1.5 <?= $is_mine ? 'flex-row-reverse' : 'flex-row' ?>">
-            <div class="msg-bubble max-w-[75vw] sm:max-w-[420px] rounded-2xl px-3 py-2 text-sm shadow-sm <?= $is_deleted ? 'border border-stone-200 bg-stone-50 text-stone-400 italic' : ($is_mine ? 'rounded-br-md bg-coffee text-white' : 'rounded-bl-md border border-stone-200 bg-white text-stone-800') ?>">
-                <?php if ($is_deleted): ?>
-                    <span class="text-xs">Message deleted</span>
+            <?php if ($is_order_card && !$is_deleted): ?>
+                <?php $order = $orderModel->getWithItems((int) $m['order_id']); ?>
+                <?php if ($order): ?>
+                    <?php include __DIR__ . '/_receipt_card.php'; ?>
                 <?php else: ?>
-                    <?php if (!empty($m['reply_to_message_id'])):
-                        $r_sender = ((int) ($m['reply_sender_id'] ?? 0) === $user_id) ? ($my_name ?? 'You') : ($other_name ?? 'User');
-                        $r_text = !empty($m['reply_is_deleted'])
-                            ? 'Deleted message'
-                            : (($m['reply_type'] ?? '') === 'image' ? (!empty($m['reply_body']) ? $m['reply_body'] : 'Photo') : ($m['reply_body'] ?? 'Message'));
-                    ?>
-                        <button type="button"
-                                class="reply-jump-btn mb-1.5 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] <?= $is_mine ? 'bg-black/15 text-white/90' : 'bg-cream text-stone-600 border-l-2 border-accent' ?>"
-                                data-target-id="<?= (int) $m['reply_to_message_id'] ?>">
-                            <?php if (empty($m['reply_is_deleted']) && ($m['reply_type'] ?? '') === 'image' && !empty($m['reply_image_url'])): ?>
-                                <img src="<?= htmlspecialchars($m['reply_image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-7 w-7 shrink-0 rounded object-cover">
-                            <?php endif; ?>
-                            <span class="min-w-0 flex-1">
-                                <span class="block font-bold truncate"><?= htmlspecialchars($r_sender, ENT_QUOTES, 'UTF-8') ?></span>
-                                <span class="block truncate opacity-80"><?= htmlspecialchars($r_text, ENT_QUOTES, 'UTF-8') ?></span>
-                            </span>
-                        </button>
-                    <?php endif; ?>
-
-                    <?php if ($m['message_type'] === 'order_card' && $m['order_id']): ?>
-                        <?php $order = $orderModel->getById((int) $m['order_id']); ?>
-                        <?php if ($order): ?>
-                            <p class="flex items-center gap-1.5 font-bold"><?php icon('shopping-bag', 'w-4 h-4'); ?> Order card — &#8369;<?= number_format((float) $order['total_amount'], 2) ?></p>
-                            <p class="text-xs opacity-75">Status: <?= htmlspecialchars($order['status_label'], ENT_QUOTES, 'UTF-8') ?></p>
-                            <a href="/orders/view.php?id=<?= (int) $order['order_id'] ?>" class="text-xs font-semibold underline">View / respond</a>
-                        <?php endif; ?>
-                    <?php elseif ($m['message_type'] === 'image' && !empty($m['image_url'])): ?>
-                        <img src="<?= htmlspecialchars($m['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img max-h-64 max-w-full cursor-pointer rounded-xl object-cover">
-                        <?php if (!empty($m['body'])): ?>
-                            <p class="mt-1.5 whitespace-pre-wrap break-words"><?= higoffe_linkify_chat((string) $m['body']) ?></p>
-                        <?php endif; ?>
-                    <?php else: ?>
-                        <p class="whitespace-pre-wrap break-words"><?= higoffe_linkify_chat((string) ($m['body'] ?? '')) ?></p>
-                    <?php endif; ?>
-
-                    <?php if ($time_label !== ''): ?>
-                        <span class="mt-1 block text-[9px] opacity-60 <?= $is_mine ? 'text-right' : 'text-left' ?>"><?= htmlspecialchars($time_label, ENT_QUOTES, 'UTF-8') ?></span>
-                    <?php endif; ?>
+                    <div class="rounded-2xl border border-line bg-surface px-3 py-2 text-xs text-muted">Order unavailable</div>
                 <?php endif; ?>
-            </div>
+            <?php else: ?>
+                <div class="msg-bubble max-w-[75vw] sm:max-w-[420px] rounded-2xl px-3.5 py-2 text-sm <?= $is_deleted ? 'border border-line bg-surface2 text-muted italic' : ($is_mine ? 'rounded-br-md bg-coffee text-white' : 'rounded-bl-md border border-line bg-surface text-ink') ?>">
+                    <?php if ($is_deleted): ?>
+                        <span class="text-xs">Message deleted</span>
+                    <?php else: ?>
+                        <?php if (!empty($m['reply_to_message_id'])):
+                            $r_sender = ((int) ($m['reply_sender_id'] ?? 0) === $user_id) ? ($my_name ?? 'You') : ($other_name ?? 'User');
+                            $r_text = !empty($m['reply_is_deleted'])
+                                ? 'Deleted message'
+                                : (($m['reply_type'] ?? '') === 'image' ? (!empty($m['reply_body']) ? $m['reply_body'] : 'Photo') : ($m['reply_body'] ?? 'Message'));
+                        ?>
+                            <button type="button"
+                                    class="reply-jump-btn mb-1.5 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] <?= $is_mine ? 'bg-black/20 text-white/90' : 'bg-surface2 text-muted border-l-2 border-accent' ?>"
+                                    data-target-id="<?= (int) $m['reply_to_message_id'] ?>">
+                                <?php if (empty($m['reply_is_deleted']) && ($m['reply_type'] ?? '') === 'image' && !empty($m['reply_image_url'])): ?>
+                                    <img src="<?= htmlspecialchars($m['reply_image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-7 w-7 shrink-0 rounded object-cover">
+                                <?php endif; ?>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-bold truncate"><?= htmlspecialchars($r_sender, ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="block truncate opacity-80"><?= htmlspecialchars($r_text, ENT_QUOTES, 'UTF-8') ?></span>
+                                </span>
+                            </button>
+                        <?php endif; ?>
 
-            <!-- Compact Interaction Toolbar (hover on desktop, tap button on mobile) -->
+                        <?php if ($m['message_type'] === 'image' && !empty($m['image_url'])): ?>
+                            <img src="<?= htmlspecialchars($m['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img max-h-64 max-w-full cursor-pointer rounded-xl object-cover">
+                            <?php if (!empty($m['body'])): ?>
+                                <p class="mt-1.5 whitespace-pre-wrap break-words"><?= higoffe_linkify_chat((string) $m['body']) ?></p>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <p class="whitespace-pre-wrap break-words"><?= higoffe_linkify_chat((string) ($m['body'] ?? '')) ?></p>
+                        <?php endif; ?>
+
+                        <?php if ($time_label !== ''): ?>
+                            <span class="mt-1 block text-[9px] opacity-60 <?= $is_mine ? 'text-right' : 'text-left' ?>"><?= htmlspecialchars($time_label, ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <?php if (!$is_deleted): ?>
                 <div class="msg-actions flex items-center gap-0.5 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition">
-                    <button type="button" class="msg-react-trigger rounded-full p-1 text-xs text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="React" data-message-id="<?= $mid ?>">😊</button>
-                    <button type="button" class="msg-reply-btn rounded-full p-1 text-xs text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="Reply" data-message-id="<?= $mid ?>">↩</button>
-                    <?php if (!empty($m['body'])): ?>
-                        <button type="button" class="msg-copy-btn hidden sm:inline-flex rounded-full p-1 text-[11px] text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="Copy" data-message-id="<?= $mid ?>">⧉</button>
+                    <button type="button" class="msg-react-trigger rounded-full p-1 text-xs text-muted hover:bg-surface2 hover:text-ink" title="React" data-message-id="<?= $mid ?>">😊</button>
+                    <button type="button" class="msg-reply-btn rounded-full p-1 text-xs text-muted hover:bg-surface2 hover:text-ink" title="Reply" data-message-id="<?= $mid ?>">↩</button>
+                    <?php if (!empty($m['body']) && !$is_order_card): ?>
+                        <button type="button" class="msg-copy-btn hidden sm:inline-flex rounded-full p-1 text-[11px] text-muted hover:bg-surface2 hover:text-ink" title="Copy" data-message-id="<?= $mid ?>">⧉</button>
                     <?php endif; ?>
-                    <?php if ($is_mine && $m['message_type'] !== 'order_card'): ?>
-                        <button type="button" class="msg-delete-btn rounded-full p-1 text-[11px] text-stone-400 hover:bg-red-50 hover:text-red-500" title="Delete" data-message-id="<?= $mid ?>">🗑</button>
+                    <?php if ($is_mine && !$is_order_card): ?>
+                        <button type="button" class="msg-delete-btn rounded-full p-1 text-[11px] text-muted hover:bg-red-500/10 hover:text-red-500" title="Delete" data-message-id="<?= $mid ?>">🗑</button>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
         </div>
     </div>
 
-    <!-- Reactions row -->
     <div class="msg-reactions-row mt-0.5 flex flex-wrap gap-1 <?= $is_mine ? 'mr-9 justify-end' : 'ml-9 justify-start' ?> <?= empty($msg_reactions) ? 'hidden' : '' ?>" data-reactions-for="<?= $mid ?>">
         <?php foreach ($msg_reactions as $rx): ?>
             <button type="button"
-                    class="reaction-chip inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold transition <?= $rx['by_me'] ? 'border-accent bg-accent/10 text-coffee-dark' : 'border-stone-200 bg-white text-stone-600' ?>"
+                    class="reaction-chip inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold transition <?= $rx['by_me'] ? 'border-accent bg-accent/15 text-accent' : 'border-line bg-surface text-muted' ?>"
                     data-message-id="<?= $mid ?>"
                     data-reaction="<?= htmlspecialchars($rx['type'], ENT_QUOTES, 'UTF-8') ?>">
                 <span><?= $emoji_map[$rx['type']] ?? '👍' ?></span>

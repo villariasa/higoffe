@@ -2,12 +2,15 @@
 require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../models/Cafe.php';
 require_once __DIR__ . '/../models/Order.php';
+require_once __DIR__ . '/../models/Message.php';
+require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
-$order_id = (int) ($_POST['order_id'] ?? 0);
-$to_label = (string) ($_POST['to_label'] ?? '');
+$order_id  = (int) ($_POST['order_id'] ?? 0);
+$to_label  = (string) ($_POST['to_label'] ?? $_POST['to_status'] ?? '');
+$return_to = (string) ($_POST['return_to'] ?? '');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
@@ -16,10 +19,8 @@ $cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
-// Ownership check — a seller can only transition their own café's orders.
 if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
-    $success = $orderModel->transition($order_id, $order['status_label'], $to_label);
-    // Notify the customer about the status change.
+    $success = $orderModel->transition($order_id, $order['status_label'], $to_label, (int) $_SESSION['user_id']);
     if ($success) {
         $statusMessages = [
             'Confirmed'        => 'Your order has been confirmed! 🎉',
@@ -33,10 +34,27 @@ if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
         (new Notification($pdo))->create(
             (int) $order['customer_user_id'],
             $msg,
-            '/orders/view.php?id=' . $order_id
+            '/chat/conversation.php?id=' . (int) $order['conversation_id']
         );
+
+        // Key-step system bubbles in the conversation (skip Preparing to avoid spam)
+        $chatBubbles = [
+            'Confirmed'        => "✅ Café confirmed Order #{$order_id} — you can pay now!",
+            'Ready for Pickup' => "🎉 Order #{$order_id} is ready for pickup!",
+            'Out for Delivery' => "🛵 Order #{$order_id} is out for delivery!",
+            'Completed'        => "☕ Order #{$order_id} completed — thank you!",
+            'Cancelled'        => "❌ Order #{$order_id} was cancelled.",
+        ];
+        if (isset($chatBubbles[$to_label])) {
+            $mid = (new Message($pdo))->createSystem((int) $order['conversation_id'], (int) $_SESSION['user_id'], $chatBubbles[$to_label]);
+            (new Conversation($pdo))->touchLastMessageAt((int) $order['conversation_id'], $mid);
+        }
     }
 }
 
-header("Location: /orders/view.php?id={$order_id}");
+if ($return_to !== '' && $return_to[0] === '/' && (!isset($return_to[1]) || ($return_to[1] !== '/' && $return_to[1] !== '\\'))) {
+    header("Location: {$return_to}");
+} else {
+    header("Location: /orders/view.php?id={$order_id}");
+}
 exit;

@@ -15,18 +15,22 @@ class Conversation {
         return $stmt->fetch();
     }
 
-    // Customer starts (or re-opens) an inquiry with a café — re-uses any
-    // conversation that isn't resolved yet instead of spawning duplicates.
+    // One persistent thread per (customer, cafe). If it was previously resolved,
+    // reopen it into the seller's waiting queue with a session divider.
     public function startOrReuse(int $customer_user_id, int $cafe_id): int {
         $existing = $this->pdo->prepare(
-            "SELECT conversation_id FROM conversations
-             WHERE customer_user_id = :customer_user_id AND cafe_id = :cafe_id AND status != 'resolved'
-             ORDER BY created_at DESC LIMIT 1"
+            "SELECT conversation_id, status FROM conversations
+             WHERE customer_user_id = :customer_user_id AND cafe_id = :cafe_id AND conversation_type = 'cafe'
+             ORDER BY conversation_id ASC LIMIT 1"
         );
         $existing->execute(["customer_user_id" => $customer_user_id, "cafe_id" => $cafe_id]);
         $row = $existing->fetch();
         if ($row) {
-            return (int) $row['conversation_id'];
+            $cid = (int) $row['conversation_id'];
+            if ($row['status'] === 'resolved') {
+                $this->reopenWithDivider($cid, $customer_user_id);
+            }
+            return $cid;
         }
 
         $conversation_id = IdGenerator::next($this->pdo, 'conversations', 'conversation_id');
@@ -34,6 +38,27 @@ class Conversation {
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["conversation_id" => $conversation_id, "customer_user_id" => $customer_user_id, "cafe_id" => $cafe_id]);
         return $conversation_id;
+    }
+
+    public function reopenWithDivider(int $conversation_id, int $actor_user_id): void {
+        $upd = $this->pdo->prepare(
+            "UPDATE conversations SET status = 'waiting', assigned_seller_user_id = NULL WHERE conversation_id = :id AND status = 'resolved'"
+        );
+        $upd->execute(['id' => $conversation_id]);
+        if ($upd->rowCount() === 1) {
+            require_once __DIR__ . '/Message.php';
+            $msg = new Message($this->pdo);
+            $mid = $msg->createSystem($conversation_id, $actor_user_id, 'New inquiry · ' . date('M j, g:i A'));
+            $this->touchLastMessageAt($conversation_id, $mid);
+        }
+    }
+
+    public function requeueIfResolved(int $conversation_id, int $sender_user_id, string $role): void {
+        if ($role !== 'customer') return;
+        $conv = $this->getById($conversation_id);
+        if ($conv && ($conv['conversation_type'] ?? 'cafe') === 'cafe' && $conv['status'] === 'resolved') {
+            $this->reopenWithDivider($conversation_id, $sender_user_id);
+        }
     }
 
     // Waiting queue, oldest first — this IS the "queue organized by
@@ -50,13 +75,30 @@ class Conversation {
     }
 
     public function getActiveForSeller(int $seller_user_id) {
-        $sql = "SELECT cv.*, u.full_name AS customer_name, u.avatar_url AS customer_avatar_url, u.last_active_at AS other_last_active_at
+        $sql = "SELECT cv.*,
+                       u.full_name AS customer_name, u.avatar_url AS customer_avatar_url, u.last_active_at AS other_last_active_at,
+                       lm.body AS last_message_body, lm.message_type AS last_message_type, lm.sender_user_id AS last_message_sender_id,
+                       (SELECT COUNT(*) FROM messages m
+                        WHERE m.conversation_id = cv.conversation_id
+                          AND m.message_id > cv.seller_last_read_id
+                          AND m.sender_user_id != :uid_unread
+                          AND m.is_deleted = FALSE) AS unread_count,
+                       ao.order_id AS active_order_id, ao.status_label AS active_order_status, ao.total_amount AS active_order_total
                 FROM conversations cv
                 JOIN users u ON cv.customer_user_id = u.user_id
+                LEFT JOIN messages lm ON lm.message_id = cv.last_message_id
+                LEFT JOIN LATERAL (
+                    SELECT o.order_id, os.status_label, o.total_amount
+                    FROM orders o
+                    JOIN order_statuses os ON o.status_id = os.status_id
+                    WHERE o.conversation_id = cv.conversation_id
+                      AND os.status_label NOT IN ('Completed', 'Cancelled')
+                    ORDER BY o.created_at DESC LIMIT 1
+                ) ao ON TRUE
                 WHERE cv.assigned_seller_user_id = :seller_user_id AND cv.status = 'active'
                 ORDER BY cv.last_message_at DESC";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(["seller_user_id" => $seller_user_id]);
+        $stmt->execute(["seller_user_id" => $seller_user_id, "uid_unread" => $seller_user_id]);
         return $stmt->fetchAll();
     }
 
@@ -113,6 +155,23 @@ class Conversation {
         $sql = "SELECT cv.*,
                        c.cafe_name,
                        c.logo_url,
+                       lm.body AS last_message_body,
+                       lm.message_type AS last_message_type,
+                       lm.sender_user_id AS last_message_sender_id,
+                       ao.order_id AS active_order_id,
+                       ao.status_label AS active_order_status,
+                       ao.total_amount AS active_order_total,
+                       ao.payment_status AS active_payment_status,
+                       (SELECT COUNT(*) FROM messages m
+                        WHERE m.conversation_id = cv.conversation_id
+                          AND m.sender_user_id != :uid_unread
+                          AND m.is_deleted = FALSE
+                          AND m.message_id > (
+                              CASE
+                                  WHEN cv.conversation_type = 'peer' AND cv.peer_user_id = :uid_slot THEN cv.seller_last_read_id
+                                  ELSE cv.customer_last_read_id
+                              END
+                          )) AS unread_count,
                        CASE
                            WHEN cv.conversation_type = 'peer' AND cv.customer_user_id = :uid1 THEN peer.full_name
                            WHEN cv.conversation_type = 'peer' AND cv.peer_user_id = :uid2 THEN cu.full_name
@@ -130,6 +189,15 @@ class Conversation {
                        END AS other_last_active_at
                 FROM conversations cv
                 LEFT JOIN cafes c ON cv.cafe_id = c.cafe_id
+                LEFT JOIN messages lm ON lm.message_id = cv.last_message_id
+                LEFT JOIN LATERAL (
+                    SELECT o.order_id, os.status_label, o.total_amount, o.payment_status
+                    FROM orders o
+                    JOIN order_statuses os ON o.status_id = os.status_id
+                    WHERE o.conversation_id = cv.conversation_id
+                      AND os.status_label NOT IN ('Completed', 'Cancelled')
+                    ORDER BY o.created_at DESC LIMIT 1
+                ) ao ON TRUE
                 LEFT JOIN users seller ON cv.assigned_seller_user_id = seller.user_id
                 LEFT JOIN users cu ON cv.customer_user_id = cu.user_id
                 LEFT JOIN users peer ON cv.peer_user_id = peer.user_id
@@ -138,6 +206,7 @@ class Conversation {
                 ORDER BY cv.last_message_at DESC";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
+            ':uid_unread' => $customer_user_id, ':uid_slot' => $customer_user_id,
             ':uid1' => $customer_user_id, ':uid2' => $customer_user_id,
             ':uid3' => $customer_user_id, ':uid4' => $customer_user_id,
             ':uid5' => $customer_user_id, ':uid6' => $customer_user_id,
@@ -163,10 +232,16 @@ class Conversation {
         return $stmt->execute(["conversation_id" => $conversation_id]);
     }
 
-    public function touchLastMessageAt(int $conversation_id): void {
-        $sql = "UPDATE conversations SET last_message_at = NOW() WHERE conversation_id = :conversation_id";
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(["conversation_id" => $conversation_id]);
+    public function touchLastMessageAt(int $conversation_id, ?int $last_message_id = null): void {
+        if ($last_message_id !== null && $last_message_id > 0) {
+            $sql = "UPDATE conversations SET last_message_at = NOW(), last_message_id = GREATEST(COALESCE(last_message_id, 0), :mid) WHERE conversation_id = :conversation_id";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(["mid" => $last_message_id, "conversation_id" => $conversation_id]);
+        } else {
+            $sql = "UPDATE conversations SET last_message_at = NOW() WHERE conversation_id = :conversation_id";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute(["conversation_id" => $conversation_id]);
+        }
     }
 
     // Used by queue/poll_queue.php as the "new inquiry" badge signal.

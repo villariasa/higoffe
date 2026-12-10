@@ -2,6 +2,7 @@
 </div><!-- /content column -->
 </div><!-- /shell -->
 <?php if (empty($hide_bottom_nav)) require_once __DIR__ . '/bottom_nav.php'; ?>
+<?php if ($is_app_user) require_once __DIR__ . '/mini_messenger.php'; ?>
 <?php if ($is_app_user): ?>
     <script>
     // Main "shell" tour — the app-wide orientation walkthrough. Fires once

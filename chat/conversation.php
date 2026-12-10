@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../config/Uploads.php';
+require_once __DIR__ . '/../config/PayMongo.php';
 require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Message.php';
 require_once __DIR__ . '/../models/Order.php';
@@ -22,11 +23,9 @@ if (!$conversation) {
 
 $user_id = (int) $_SESSION['user_id'];
 $role = $_SESSION['role'];
-$is_peer = $conversation && ($conversation['conversation_type'] ?? 'cafe') === 'peer';
+$is_peer = ($conversation['conversation_type'] ?? 'cafe') === 'peer';
 
-$is_participant = $conversationModel->isParticipant($conversation, $user_id, $role);
-
-if (!$is_participant) {
+if (!$conversationModel->isParticipant($conversation, $user_id, $role)) {
     header("Location: /index.php");
     exit;
 }
@@ -42,11 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $body = (string) trim($_POST['body'] ?? '');
     if ($body !== '') {
+        $conversationModel->requeueIfResolved($conversation_id, $user_id, $role);
+        $slot = $conversationModel->viewerSlot($conversation, $user_id, $role);
         $messageModel = new Message($pdo);
         $sent_id = $messageModel->create($conversation_id, $user_id, 'text', $body);
-        $conversationModel->touchLastMessageAt($conversation_id);
-        $conversationModel->clearTyping($conversation_id, $role);
-        $conversationModel->markRead($conversation_id, $role, $sent_id);
+        $conversationModel->touchLastMessageAt($conversation_id, $sent_id);
+        $conversationModel->clearTyping($conversation_id, $slot);
+        $conversationModel->markRead($conversation_id, $slot, $sent_id);
     }
     header("Location: /chat/conversation.php?id={$conversation_id}");
     exit;
@@ -58,7 +59,6 @@ $reactions_by_msg = $messageModel->getReactionsForConversation($conversation_id,
 $orderModel       = new Order($pdo);
 $upload_auth      = Uploads::issueToken($user_id, 'chat');
 
-// Sender & partner identities
 $userModel = new User($pdo);
 $me        = $userModel->getById($user_id);
 $my_name   = $me['full_name'] ?? 'You';
@@ -96,6 +96,10 @@ if ($is_peer) {
     $back = '/queue/index.php';
 }
 
+$active_order_stub = !$is_peer ? $orderModel->getActiveForConversation($conversation_id) : null;
+$past_orders_list  = (!$is_peer && $role === 'customer') ? $orderModel->getPastForConversation($conversation_id, $active_order_stub ? (int) $active_order_stub['order_id'] : 0, 1) : [];
+$last_past_order   = $past_orders_list[0] ?? null;
+
 $quick_replies = [
     "Hi! What can I get started for you today? ☕",
     "That's available — any size or add-ons?",
@@ -112,133 +116,236 @@ $hide_bottom_nav = true;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="lg:grid lg:h-[calc(100vh-6rem)] lg:grid-cols-[360px_minmax(0,1fr)] lg:px-8 lg:pt-4">
-    <!-- Desktop conversation list pane -->
-    <div class="hidden lg:block lg:overflow-y-auto lg:rounded-l-2xl lg:border lg:border-stone-200 lg:bg-white">
+<div class="lg:grid lg:h-[calc(100vh-1.5rem)] lg:grid-cols-[290px_minmax(0,1fr)_330px] lg:gap-0 lg:px-4 lg:pt-3">
+    <!-- Pane 1: Desktop Inbox List -->
+    <div class="hidden lg:block lg:overflow-hidden lg:rounded-l-2xl lg:border lg:border-line lg:bg-surface">
         <?php $active_conversation_id = $conversation_id; include __DIR__ . '/_conversation_list.php'; ?>
     </div>
 
-<div class="relative flex h-[100dvh] w-full flex-col lg:h-full lg:rounded-r-2xl lg:border lg:border-l-0 lg:border-stone-200 lg:bg-white">
-    <!-- Chat top bar -->
-    <header class="sticky top-0 z-40 flex items-center gap-2 border-b border-stone-200 bg-cream/95 px-2 py-2 backdrop-blur lg:rounded-t-2xl lg:border lg:bg-white">
-        <a href="<?= $back ?>" aria-label="Back" class="flex h-9 w-9 items-center justify-center rounded-full active:bg-stone-200">
-            <?php icon('arrow-left', 'w-5 h-5 text-stone-700'); ?>
-        </a>
-        <a href="<?= htmlspecialchars($other_profile_url ?? '#', ENT_QUOTES, 'UTF-8') ?>" class="flex min-w-0 flex-1 items-center gap-2">
-            <?php render_avatar($other_avatar, $other_name, 'w-8 h-8', $other_last_active_at); ?>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($other_name, ENT_QUOTES, 'UTF-8') ?></p>
-                <p class="text-[10px] uppercase tracking-wide text-stone-400"><?= $is_peer ? 'Direct message' : htmlspecialchars($conversation['status'], ENT_QUOTES, 'UTF-8') ?></p>
-            </div>
-        </a>
-        <?php if (!$is_peer && $role === 'customer'): ?>
-            <a href="/orders/create_order_card.php?conversation_id=<?= $conversation_id ?>" class="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white">+ Order</a>
-        <?php elseif (!$is_peer && $role === 'seller' && $conversation['status'] === 'active'): ?>
-            <?php $active_order = $orderModel->getActiveForConversation($conversation_id); ?>
-            <?php if ($active_order): ?>
-                <a href="/orders/view.php?id=<?= (int) $active_order['order_id'] ?>" class="shrink-0 rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-700">
-                    Order: <?= htmlspecialchars($active_order['status_label'], ENT_QUOTES, 'UTF-8') ?>
-                </a>
-            <?php endif; ?>
-            <form method="post" data-confirm="Mark this inquiry resolved?" class="shrink-0">
-                <input type="hidden" name="action" value="resolve">
-                <button type="submit" class="px-2 text-[11px] font-semibold text-stone-400">Resolve</button>
-            </form>
-        <?php endif; ?>
-    </header>
+    <!-- Pane 2: Center Chat Stream -->
+    <div class="relative flex h-[100dvh] w-full flex-col bg-cream lg:h-full lg:border-y lg:border-line lg:bg-surface">
+        <!-- Chat Top Bar -->
+        <header class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface/95 px-2.5 py-2 backdrop-blur">
+            <a href="<?= $back ?>" aria-label="Back" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface2">
+                <?php icon('arrow-left', 'w-5 h-5'); ?>
+            </a>
+            <a href="<?= htmlspecialchars($other_profile_url ?? '#', ENT_QUOTES, 'UTF-8') ?>" class="flex min-w-0 flex-1 items-center gap-2.5">
+                <?php render_avatar($other_avatar, $other_name, 'w-8 h-8', $other_last_active_at); ?>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-bold text-ink"><?= htmlspecialchars($other_name, ENT_QUOTES, 'UTF-8') ?></p>
+                    <p class="text-[10px] text-muted">
+                        <?php if ($is_peer): ?>
+                            Direct message
+                        <?php elseif ($role === 'seller'): ?>
+                            <?= htmlspecialchars(ucfirst($conversation['status']), ENT_QUOTES, 'UTF-8') ?>
+                        <?php else: ?>
+                            <?= ($other_last_active_at && strtotime($other_last_active_at) > time() - 300) ? 'Active now' : 'Café chat' ?>
+                        <?php endif; ?>
+                    </p>
+                </div>
+            </a>
 
-    <!-- Messages -->
-    <div id="message-list" class="flex-1 overflow-y-auto px-3 py-3"
-         data-conversation-id="<?= $conversation_id ?>"
-         data-after-id="<?= !empty($messages) ? (int) end($messages)['message_id'] : 0 ?>">
-        <?php if (empty($messages)): ?>
-            <div id="chat-empty-state" class="flex h-full flex-col items-center justify-center py-10 text-center">
-                <p class="text-sm font-bold text-stone-600">No messages yet</p>
-                <p class="mt-1 text-xs text-stone-400">Say hello or start an order to begin the conversation.</p>
+            <?php if (!$is_peer && $role === 'customer'): ?>
+                <button type="button" class="open-menu-sheet-btn shrink-0 rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-95">
+                    + Order
+                </button>
+            <?php elseif (!$is_peer && $role === 'seller' && $conversation['status'] === 'active'): ?>
+                <form method="post" data-confirm="Mark this inquiry resolved? Your message history stays intact." class="shrink-0">
+                    <input type="hidden" name="action" value="resolve">
+                    <button type="submit" class="rounded-full border border-line bg-surface2 px-3 py-1 text-[11px] font-bold text-muted hover:text-ink">Resolve</button>
+                </form>
+            <?php endif; ?>
+
+            <!-- Mobile button to slide up Order / Cash Register panel -->
+            <button type="button" id="open-mobile-order-sheet" aria-label="Order details"
+                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface2 hover:text-ink lg:hidden">
+                <?php icon('receipt', 'w-5 h-5'); ?>
+            </button>
+        </header>
+
+        <!-- Mobile Pinned Live Order Bar -->
+        <?php if (!$is_peer): ?>
+            <button type="button" id="mobile-live-order-bar"
+                    class="<?= $active_order_stub ? 'flex' : 'hidden' ?> w-full items-center justify-between gap-2 border-b border-line bg-surface2/90 px-3.5 py-2 text-left text-xs lg:hidden">
+                <span class="flex min-w-0 items-center gap-2 font-bold text-ink">
+                    <?php icon('receipt', 'w-4 h-4 shrink-0 text-accent'); ?>
+                    <span id="mobile-live-order-text" class="truncate">
+                        <?php if ($active_order_stub): ?>
+                            Order #<?= (int) $active_order_stub['order_id'] ?> &middot; <?= htmlspecialchars($active_order_stub['status_label'], ENT_QUOTES, 'UTF-8') ?> &middot; &#8369;<?= number_format((float) $active_order_stub['total_amount'], 2) ?>
+                        <?php endif; ?>
+                    </span>
+                </span>
+                <span class="shrink-0 text-[11px] font-bold text-accent">Track &rsaquo;</span>
+            </button>
+        <?php endif; ?>
+
+        <!-- Messages -->
+        <div id="message-list" class="flex-1 overflow-y-auto px-3 py-3"
+             data-conversation-id="<?= $conversation_id ?>"
+             data-after-id="<?= !empty($messages) ? (int) end($messages)['message_id'] : 0 ?>">
+            <?php if (empty($messages)): ?>
+                <div id="chat-empty-state" class="flex h-full flex-col items-center justify-center py-10 text-center">
+                    <p class="text-sm font-bold text-ink">No messages yet</p>
+                    <p class="mt-1 text-xs text-muted">Say hello or tap Menu to start an order.</p>
+                </div>
+            <?php endif; ?>
+            <?php
+            $prev_sender_id = null;
+            foreach ($messages as $m) {
+                include __DIR__ . '/_message_bubble.php';
+            }
+            ?>
+        </div>
+
+        <!-- New messages floating pill -->
+        <button type="button" id="new-messages-pill"
+                class="hidden absolute bottom-28 left-1/2 -translate-x-1/2 z-30 rounded-full bg-coffee px-3.5 py-1.5 text-xs font-bold text-white shadow-lg">
+            New messages &darr;
+        </button>
+
+        <!-- Seller Quick Replies OR Customer Context Chips -->
+        <?php if ($role === 'seller'): ?>
+            <div class="no-scrollbar flex gap-2 overflow-x-auto border-t border-line bg-surface2/40 px-3 py-2">
+                <?php foreach ($quick_replies as $qr): ?>
+                    <button type="button" class="quick-reply shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink hover:border-accent"
+                            data-text="<?= htmlspecialchars($qr, ENT_QUOTES, 'UTF-8') ?>">
+                        <?= htmlspecialchars($qr, ENT_QUOTES, 'UTF-8') ?>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        <?php elseif (!$is_peer): ?>
+            <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-line bg-surface2/40 px-3 py-1.5">
+                <button type="button" class="ctx-chip shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink" data-msg="Pickup po!">Pickup</button>
+                <button type="button" class="ctx-chip shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink" data-msg="Delivery po, please.">Delivery</button>
+                <?php if ($last_past_order): ?>
+                    <a href="/orders/reorder.php?order_id=<?= (int) $last_past_order['order_id'] ?>" class="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-accent hover:border-accent">
+                        &#x21bb; Same as last (#<?= (int) $last_past_order['order_id'] ?>)
+                    </a>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
+
+        <!-- Typing indicator -->
+        <p id="typing-indicator" class="hidden items-center gap-1 bg-surface px-4 pb-1 text-[11px] italic text-muted">
+            <span class="flex gap-0.5">
+                <span class="h-1 w-1 animate-bounce rounded-full bg-muted" style="animation-delay:0ms"></span>
+                <span class="h-1 w-1 animate-bounce rounded-full bg-muted" style="animation-delay:150ms"></span>
+                <span class="h-1 w-1 animate-bounce rounded-full bg-muted" style="animation-delay:300ms"></span>
+            </span>
+            <span><?= htmlspecialchars($other_name, ENT_QUOTES, 'UTF-8') ?> is typing...</span>
+        </p>
+
+        <!-- Reply context bar -->
+        <div id="reply-preview-bar" class="hidden items-center justify-between gap-2 border-t border-line bg-surface2 px-3 py-2">
+            <div class="min-w-0 border-l-2 border-accent pl-2.5">
+                <p class="text-[11px] font-bold text-ink">Replying to <span id="reply-preview-sender"></span></p>
+                <p id="reply-preview-text" class="truncate text-xs text-muted"></p>
+            </div>
+            <button type="button" id="cancel-reply-btn" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold text-muted hover:bg-surface">&times;</button>
+        </div>
+
+        <!-- Image preview bar -->
+        <div id="image-preview-bar" class="hidden items-center justify-between gap-3 border-t border-line bg-surface2 px-3 py-2">
+            <div class="flex min-w-0 items-center gap-2.5">
+                <img id="image-preview-thumb" src="" alt="Preview" class="h-12 w-12 shrink-0 rounded-xl border border-line bg-surface object-cover">
+                <div class="min-w-0">
+                    <p id="image-preview-name" class="truncate text-xs font-bold text-ink"></p>
+                    <p class="text-[10px] text-muted">Add an optional caption below, then press Send</p>
+                </div>
+            </div>
+            <button type="button" id="cancel-image-btn" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-muted hover:bg-surface">&times;</button>
+        </div>
+
+        <!-- Composer -->
+        <form id="send-form" class="flex items-end gap-2 border-t border-line bg-surface px-3 py-2.5">
+            <?php if (!$is_peer && $role === 'customer'): ?>
+                <button type="button" class="open-menu-sheet-btn mb-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface2 text-ink hover:bg-accent hover:text-white" title="Open café menu" aria-label="Open menu">
+                    <?php icon('queue-list', 'w-4 h-4'); ?>
+                </button>
+            <?php endif; ?>
+            <label class="mb-2 shrink-0 cursor-pointer text-muted hover:text-accent" title="Send a photo">
+                <?php icon('camera', 'w-5 h-5'); ?>
+                <input type="file" id="chat-image-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
+            </label>
+            <textarea id="body-input" rows="1" placeholder="Type a message…"
+                      class="max-h-28 min-h-[40px] flex-1 resize-none rounded-2xl border border-line bg-surface2 px-4 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"></textarea>
+            <button type="submit" id="send-btn" disabled aria-label="Send"
+                    class="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition hover:opacity-90 disabled:opacity-40">
+                <?php icon('paper-airplane', 'w-4 h-4'); ?>
+            </button>
+        </form>
+        <p id="chat-status" class="bg-surface px-4 pb-1 text-[11px] text-muted empty:hidden"></p>
+    </div>
+
+    <!-- Pane 3: Desktop Order Panel (Customer) or Cash Register (Seller) -->
+    <aside id="desktop-order-panel" class="hidden lg:block lg:overflow-y-auto lg:rounded-r-2xl lg:border lg:border-l-0 lg:border-line lg:bg-surface">
         <?php
-        $prev_sender_id = null;
-        foreach ($messages as $m) {
-            include __DIR__ . '/_message_bubble.php';
+        if ($role === 'seller' && !$is_peer) {
+            include __DIR__ . '/_seller_panel.php';
+        } else {
+            include __DIR__ . '/_order_panel.php';
         }
         ?>
-    </div>
-
-    <!-- New messages floating pill -->
-    <button type="button" id="new-messages-pill"
-            class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 z-30 rounded-full bg-coffee px-3.5 py-1.5 text-xs font-bold text-white shadow-lg">
-        New messages &darr;
-    </button>
-
-    <!-- Quick replies (seller only) -->
-    <?php if ($role === 'seller'): ?>
-        <div class="no-scrollbar flex gap-2 overflow-x-auto border-t border-stone-100 bg-cream px-3 py-2">
-            <?php foreach ($quick_replies as $qr): ?>
-                <button type="button" class="quick-reply shrink-0 rounded-full border border-coffee/30 bg-white px-3 py-1.5 text-[11px] font-semibold text-coffee active:bg-coffee active:text-white"
-                        data-text="<?= htmlspecialchars($qr, ENT_QUOTES, 'UTF-8') ?>">
-                    <?= htmlspecialchars($qr, ENT_QUOTES, 'UTF-8') ?>
-                </button>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
-
-    <!-- Typing indicator -->
-    <p id="typing-indicator" class="hidden items-center gap-1 bg-white px-4 pb-1 text-[11px] italic text-stone-400">
-        <span class="flex gap-0.5">
-            <span class="h-1 w-1 animate-bounce rounded-full bg-stone-400" style="animation-delay:0ms"></span>
-            <span class="h-1 w-1 animate-bounce rounded-full bg-stone-400" style="animation-delay:150ms"></span>
-            <span class="h-1 w-1 animate-bounce rounded-full bg-stone-400" style="animation-delay:300ms"></span>
-        </span>
-        <span><?= htmlspecialchars($other_name, ENT_QUOTES, 'UTF-8') ?> is typing...</span>
-    </p>
-
-    <!-- Reply context bar -->
-    <div id="reply-preview-bar" class="hidden items-center justify-between gap-2 border-t border-stone-200 bg-cream px-3 py-2">
-        <div class="min-w-0 border-l-2 border-accent pl-2.5">
-            <p class="text-[11px] font-bold text-coffee-dark">Replying to <span id="reply-preview-sender"></span></p>
-            <p id="reply-preview-text" class="truncate text-xs text-stone-500"></p>
-        </div>
-        <button type="button" id="cancel-reply-btn" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-bold text-stone-400 hover:bg-stone-200">&times;</button>
-    </div>
-
-    <!-- Image preview bar (shown before uploading/sending) -->
-    <div id="image-preview-bar" class="hidden items-center justify-between gap-3 border-t border-stone-200 bg-cream px-3 py-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-            <img id="image-preview-thumb" src="" alt="Preview" class="h-12 w-12 shrink-0 rounded-xl object-cover border border-stone-200 bg-white">
-            <div class="min-w-0">
-                <p id="image-preview-name" class="truncate text-xs font-bold text-stone-700"></p>
-                <p class="text-[10px] text-stone-400">Add an optional caption below, then press Send</p>
-            </div>
-        </div>
-        <button type="button" id="cancel-image-btn" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-stone-500 hover:bg-stone-200">&times;</button>
-    </div>
-
-    <!-- Composer -->
-    <form id="send-form" class="flex items-end gap-2 border-t border-stone-200 bg-white px-3 py-2.5 lg:rounded-b-2xl lg:border lg:border-t-stone-200">
-        <label class="mb-2 shrink-0 cursor-pointer text-stone-400 hover:text-accent" title="Send a photo">
-            <?php icon('camera', 'w-6 h-6'); ?>
-            <input type="file" id="chat-image-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
-        </label>
-        <textarea id="body-input" rows="1" placeholder="Type a message..."
-                  class="max-h-28 min-h-[40px] flex-1 resize-none rounded-2xl border border-stone-200 bg-cream px-4 py-2.5 text-sm focus:border-coffee focus:outline-none"></textarea>
-        <button type="submit" id="send-btn" disabled aria-label="Send"
-                class="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-white transition hover:opacity-90 active:opacity-80 disabled:opacity-40">
-            <?php icon('paper-airplane', 'w-4 h-4'); ?>
-        </button>
-    </form>
-    <p id="chat-status" class="bg-white px-4 pb-1 text-[11px] text-stone-400 empty:hidden"></p>
+    </aside>
 </div>
-</div><!-- /two-pane grid -->
 
-<!-- Compact Reaction Picker Popover -->
-<div id="reaction-picker" class="fixed z-[70] hidden items-center gap-1 rounded-full border border-stone-200 bg-white px-2 py-1 shadow-xl">
-    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-cream" data-rx="like">👍</button>
-    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-cream" data-rx="love">❤️</button>
-    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-cream" data-rx="laugh">😂</button>
-    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-cream" data-rx="wow">😮</button>
-    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-cream" data-rx="sad">😢</button>
-    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-cream" data-rx="thanks">🙏</button>
+<!-- Mobile Order Panel Bottom Sheet -->
+<div id="mobile-order-sheet" class="fixed inset-0 z-[75] hidden bg-black/50 backdrop-blur-sm lg:hidden">
+    <div class="absolute inset-x-0 bottom-0 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-line bg-surface text-ink shadow-2xl">
+        <div class="flex items-center justify-between border-b border-line px-4 py-3">
+            <span class="text-sm font-extrabold"><?= ($role === 'seller' && !$is_peer) ? 'Cash Register' : 'Order & Café Info' ?></span>
+            <button type="button" id="close-mobile-order-sheet" class="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface2">&times;</button>
+        </div>
+        <div id="mobile-order-sheet-body" class="flex-1 overflow-y-auto">
+            <?php
+            if ($role === 'seller' && !$is_peer) {
+                include __DIR__ . '/_seller_panel.php';
+            } else {
+                include __DIR__ . '/_order_panel.php';
+            }
+            ?>
+        </div>
+    </div>
+</div>
+
+<!-- Inline Pay Modal (PayMongo QR + Poll + Proof fallback) -->
+<div id="pay-modal-overlay" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-3xl border border-line bg-surface p-5 text-ink shadow-2xl">
+        <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold">Pay Order #<span id="pay-modal-oid"></span></h3>
+            <button type="button" id="close-pay-modal" class="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface2">&times;</button>
+        </div>
+        <p class="mt-0.5 text-xs text-muted">Amount due: <strong class="text-ink">&#8369;<span id="pay-modal-amt"></span></strong></p>
+
+        <div id="pay-modal-qr-area" class="mt-4 flex flex-col items-center justify-center rounded-2xl border border-line bg-surface2/60 p-4 text-center">
+            <p class="text-xs text-muted">Generating QR Ph code…</p>
+        </div>
+
+        <div id="pay-modal-actions" class="mt-3 space-y-2">
+            <?php if (PayMongo::isTestMode()): ?>
+                <button type="button" id="pay-modal-sim-btn" class="hidden w-full rounded-xl bg-green-600 py-2.5 text-xs font-extrabold text-white hover:bg-green-700">
+                    Test Mode: Simulate QR Payment
+                </button>
+            <?php endif; ?>
+            <a id="pay-modal-proof-link" href="#" class="block w-full rounded-xl border border-line bg-surface2 py-2 text-center text-xs font-bold text-ink hover:border-accent">
+                Upload payment screenshot instead &rarr;
+            </a>
+        </div>
+    </div>
+</div>
+
+<?php if (!$is_peer && $role === 'customer'): ?>
+    <?php include __DIR__ . '/_menu_sheet.php'; ?>
+<?php endif; ?>
+
+<!-- Reaction Picker -->
+<div id="reaction-picker" class="fixed z-[70] hidden items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 shadow-xl">
+    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-surface2" data-rx="like">👍</button>
+    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-surface2" data-rx="love">❤️</button>
+    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-surface2" data-rx="laugh">😂</button>
+    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-surface2" data-rx="wow">😮</button>
+    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-surface2" data-rx="sad">😢</button>
+    <button type="button" class="rx-pick rounded-full p-1 text-base hover:bg-surface2" data-rx="thanks">🙏</button>
 </div>
 
 <script>
@@ -255,8 +362,14 @@ require_once __DIR__ . '/../includes/header.php';
     const bodyInput      = document.getElementById('body-input');
     const sendBtn        = document.getElementById('send-btn');
     const newMsgPill     = document.getElementById('new-messages-pill');
+    const desktopPanel   = document.getElementById('desktop-order-panel');
+    const mobileSheet    = document.getElementById('mobile-order-sheet');
+    const mobileSheetBody = document.getElementById('mobile-order-sheet-body');
+    const mobileBar      = document.getElementById('mobile-live-order-bar');
+    const mobileBarText  = document.getElementById('mobile-live-order-text');
 
     const EMOJI_MAP = { like: '👍', love: '❤️', laugh: '😂', wow: '😮', sad: '😢', thanks: '🙏' };
+    let lastOrderSig = '';
 
     const uploadAuth = {
         workerUrl: <?= json_encode($upload_auth['worker_url']) ?>,
@@ -305,7 +418,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     function avatarHtml(avatar, name) {
         if (avatar) {
-            return `<img src="${esc(avatar)}" alt="${esc(name)}" class="h-7 w-7 rounded-full object-cover border border-stone-200">`;
+            return `<img src="${esc(avatar)}" alt="${esc(name)}" class="h-7 w-7 rounded-full object-cover border border-line">`;
         }
         const initial = esc((name || 'U').charAt(0).toUpperCase());
         return `<span class="flex h-7 w-7 items-center justify-center rounded-full bg-coffee text-[11px] font-bold text-white">${initial}</span>`;
@@ -323,11 +436,17 @@ require_once __DIR__ . '/../includes/header.php';
 
     function renderBubble(m) {
         if (m.message_type === 'system') {
-            const p = document.createElement('p');
-            p.className = 'py-0.5 text-center text-[11px] italic text-stone-400';
-            p.dataset.messageId = m.message_id;
-            p.textContent = m.body || '';
-            return p;
+            const div = document.createElement('div');
+            div.dataset.messageId = m.message_id;
+            const text = m.body || '';
+            if (/^New inquiry/i.test(text)) {
+                div.className = 'my-4 flex items-center gap-3';
+                div.innerHTML = `<div class="h-px flex-1 bg-line"></div><span class="rounded-full border border-line bg-surface px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted">${esc(text)}</span><div class="h-px flex-1 bg-line"></div>`;
+            } else {
+                div.className = 'my-2 flex justify-center';
+                div.innerHTML = `<span class="rounded-full bg-surface2 px-3 py-1 text-[11px] font-semibold text-muted">${esc(text)}</span>`;
+            }
+            return div;
         }
 
         const emptyState = document.getElementById('chat-empty-state');
@@ -335,7 +454,6 @@ require_once __DIR__ . '/../includes/header.php';
 
         const isMine    = String(m.sender_user_id) === String(myUserId);
         const isDeleted = !!m.is_deleted;
-
         const rows = list.querySelectorAll('.msg-row');
         const prevRow = rows.length ? rows[rows.length - 1] : null;
         const showAvatar = !prevRow || prevRow.dataset.senderId !== String(m.sender_user_id);
@@ -345,7 +463,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         const wrap = document.createElement('div');
         wrap.id = 'msg-' + m.message_id;
-        wrap.className = `msg-row group flex flex-col ${isMine ? 'items-end' : 'items-start'} ${showAvatar ? 'mt-2' : 'mt-0.5'}`;
+        wrap.className = `msg-row group flex flex-col ${isMine ? 'items-end' : 'items-start'} ${showAvatar ? 'mt-2.5' : 'mt-0.5'}`;
         wrap.dataset.messageId  = m.message_id;
         wrap.dataset.senderId   = m.sender_user_id;
         wrap.dataset.senderName = sName;
@@ -355,26 +473,29 @@ require_once __DIR__ . '/../includes/header.php';
         wrap.dataset.deleted    = isDeleted ? '1' : '0';
         wrap.dataset.mine       = isMine ? '1' : '0';
 
+        if (!isDeleted && m.message_type === 'order_card' && m.order_html) {
+            wrap.innerHTML = `<div class="flex max-w-full items-end gap-2 ${isMine ? 'flex-row-reverse' : 'flex-row'}">
+                ${showAvatar ? `<div class="shrink-0">${avatarHtml(sAvatar, sName)}</div>` : '<div class="w-7 shrink-0"></div>'}
+                <div class="flex items-center gap-1.5 ${isMine ? 'flex-row-reverse' : 'flex-row'}">${m.order_html}</div>
+            </div>
+            <div class="msg-reactions-row mt-0.5 flex flex-wrap gap-1 ${isMine ? 'mr-9 justify-end' : 'ml-9 justify-start'} hidden" data-reactions-for="${m.message_id}"></div>`;
+            return wrap;
+        }
+
         let replyHtml = '';
         if (!isDeleted && m.reply_to_message_id) {
             const rSender = String(m.reply_sender_id) === String(myUserId) ? myName : otherName;
-            const rText = m.reply_is_deleted
-                ? 'Deleted message'
-                : (m.reply_type === 'image' ? (m.reply_body || 'Photo') : (m.reply_body || 'Message'));
+            const rText = m.reply_is_deleted ? 'Deleted message' : (m.reply_type === 'image' ? (m.reply_body || 'Photo') : (m.reply_body || 'Message'));
             const rThumb = (!m.reply_is_deleted && m.reply_type === 'image' && m.reply_image_url)
-                ? `<img src="${esc(m.reply_image_url)}" alt="" class="h-7 w-7 shrink-0 rounded object-cover">`
-                : '';
-            replyHtml = `<button type="button" class="reply-jump-btn mb-1.5 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] ${isMine ? 'bg-black/15 text-white/90' : 'bg-cream text-stone-600 border-l-2 border-accent'}" data-target-id="${m.reply_to_message_id}">
-                ${rThumb}
-                <span class="min-w-0 flex-1"><span class="block font-bold truncate">${esc(rSender)}</span><span class="block truncate opacity-80">${esc(rText)}</span></span>
+                ? `<img src="${esc(m.reply_image_url)}" alt="" class="h-7 w-7 shrink-0 rounded object-cover">` : '';
+            replyHtml = `<button type="button" class="reply-jump-btn mb-1.5 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] ${isMine ? 'bg-black/20 text-white/90' : 'bg-surface2 text-muted border-l-2 border-accent'}" data-target-id="${m.reply_to_message_id}">
+                ${rThumb}<span class="min-w-0 flex-1"><span class="block font-bold truncate">${esc(rSender)}</span><span class="block truncate opacity-80">${esc(rText)}</span></span>
             </button>`;
         }
 
         let contentHtml = '';
         if (isDeleted) {
             contentHtml = '<span class="text-xs">Message deleted</span>';
-        } else if (m.message_type === 'order_card') {
-            contentHtml = `<a class="underline text-xs font-semibold" href="/orders/view.php?id=${m.order_id}">New order card — view / respond</a>`;
         } else if (m.message_type === 'image' && m.image_url) {
             contentHtml = `<img src="${esc(m.image_url)}" loading="lazy" decoding="async" class="lightbox-img cursor-pointer rounded-xl max-w-full max-h-64 object-cover">` +
                 (m.body ? `<p class="mt-1.5 whitespace-pre-wrap break-words">${linkify(m.body)}</p>` : '');
@@ -383,21 +504,19 @@ require_once __DIR__ . '/../includes/header.php';
         }
 
         const timeLabel = formatTime(m.created_at);
-        const timeHtml = (!isDeleted && timeLabel)
-            ? `<span class="mt-1 block text-[9px] opacity-60 ${isMine ? 'text-right' : 'text-left'}">${esc(timeLabel)}</span>`
-            : '';
+        const timeHtml = (!isDeleted && timeLabel) ? `<span class="mt-1 block text-[9px] opacity-60 ${isMine ? 'text-right' : 'text-left'}">${esc(timeLabel)}</span>` : '';
 
         const actionsHtml = isDeleted ? '' : `<div class="msg-actions flex items-center gap-0.5 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition">
-            <button type="button" class="msg-react-trigger rounded-full p-1 text-xs text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="React" data-message-id="${m.message_id}">😊</button>
-            <button type="button" class="msg-reply-btn rounded-full p-1 text-xs text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="Reply" data-message-id="${m.message_id}">↩</button>
-            ${m.body ? `<button type="button" class="msg-copy-btn hidden sm:inline-flex rounded-full p-1 text-[11px] text-stone-400 hover:bg-stone-100 hover:text-stone-700" title="Copy" data-message-id="${m.message_id}">⧉</button>` : ''}
-            ${(isMine && m.message_type !== 'order_card') ? `<button type="button" class="msg-delete-btn rounded-full p-1 text-[11px] text-stone-400 hover:bg-red-50 hover:text-red-500" title="Delete" data-message-id="${m.message_id}">🗑</button>` : ''}
+            <button type="button" class="msg-react-trigger rounded-full p-1 text-xs text-muted hover:bg-surface2 hover:text-ink" title="React" data-message-id="${m.message_id}">😊</button>
+            <button type="button" class="msg-reply-btn rounded-full p-1 text-xs text-muted hover:bg-surface2 hover:text-ink" title="Reply" data-message-id="${m.message_id}">↩</button>
+            ${m.body ? `<button type="button" class="msg-copy-btn hidden sm:inline-flex rounded-full p-1 text-[11px] text-muted hover:bg-surface2 hover:text-ink" title="Copy" data-message-id="${m.message_id}">⧉</button>` : ''}
+            ${(isMine && m.message_type !== 'order_card') ? `<button type="button" class="msg-delete-btn rounded-full p-1 text-[11px] text-muted hover:bg-red-500/10 hover:text-red-500" title="Delete" data-message-id="${m.message_id}">🗑</button>` : ''}
         </div>`;
 
         wrap.innerHTML = `<div class="flex max-w-full items-end gap-2 ${isMine ? 'flex-row-reverse' : 'flex-row'}">
             ${showAvatar ? `<div class="shrink-0">${avatarHtml(sAvatar, sName)}</div>` : '<div class="w-7 shrink-0"></div>'}
             <div class="flex items-center gap-1.5 ${isMine ? 'flex-row-reverse' : 'flex-row'}">
-                <div class="msg-bubble max-w-[75vw] sm:max-w-[420px] rounded-2xl px-3 py-2 text-sm shadow-sm ${isDeleted ? 'border border-stone-200 bg-stone-50 text-stone-400 italic' : (isMine ? 'rounded-br-md bg-coffee text-white' : 'rounded-bl-md border border-stone-200 bg-white text-stone-800')}">
+                <div class="msg-bubble max-w-[75vw] sm:max-w-[420px] rounded-2xl px-3.5 py-2 text-sm ${isDeleted ? 'border border-line bg-surface2 text-muted italic' : (isMine ? 'rounded-br-md bg-coffee text-white' : 'rounded-bl-md border border-line bg-surface text-ink')}">
                     ${replyHtml}${contentHtml}${timeHtml}
                 </div>
                 ${actionsHtml}
@@ -410,14 +529,10 @@ require_once __DIR__ . '/../includes/header.php';
     function renderReactionsRow(messageId, listRx) {
         const row = list.querySelector(`.msg-reactions-row[data-reactions-for="${messageId}"]`);
         if (!row) return;
-        if (!listRx || !listRx.length) {
-            row.innerHTML = '';
-            row.classList.add('hidden');
-            return;
-        }
+        if (!listRx || !listRx.length) { row.innerHTML = ''; row.classList.add('hidden'); return; }
         row.classList.remove('hidden');
         row.innerHTML = listRx.map(rx =>
-            `<button type="button" class="reaction-chip inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold transition ${rx.by_me ? 'border-accent bg-accent/10 text-coffee-dark' : 'border-stone-200 bg-white text-stone-600'}" data-message-id="${messageId}" data-reaction="${esc(rx.type)}">
+            `<button type="button" class="reaction-chip inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold transition ${rx.by_me ? 'border-accent bg-accent/15 text-accent' : 'border-line bg-surface text-muted'}" data-message-id="${messageId}" data-reaction="${esc(rx.type)}">
                 <span>${EMOJI_MAP[rx.type] || '👍'}</span><span>${rx.count}</span>
             </button>`
         ).join('');
@@ -438,7 +553,7 @@ require_once __DIR__ . '/../includes/header.php';
             row.dataset.deleted = '1';
             const bubble = row.querySelector('.msg-bubble');
             if (bubble) {
-                bubble.className = 'msg-bubble max-w-[75vw] sm:max-w-[420px] rounded-2xl px-3 py-2 text-sm shadow-sm border border-stone-200 bg-stone-50 text-stone-400 italic';
+                bubble.className = 'msg-bubble max-w-[75vw] sm:max-w-[420px] rounded-2xl px-3.5 py-2 text-sm border border-line bg-surface2 text-muted italic';
                 bubble.innerHTML = '<span class="text-xs">Message deleted</span>';
             }
             const actions = row.querySelector('.msg-actions');
@@ -449,14 +564,23 @@ require_once __DIR__ . '/../includes/header.php';
     function updateReadReceipt(otherReadId) {
         list.querySelectorAll('.seen-label').forEach(el => el.remove());
         if (!otherReadId) return;
-        const mine = Array.from(list.querySelectorAll('[data-mine="1"]'))
-            .filter(el => parseInt(el.dataset.messageId, 10) <= otherReadId);
+        const mine = Array.from(list.querySelectorAll('[data-mine="1"]')).filter(el => parseInt(el.dataset.messageId, 10) <= otherReadId);
         const last = mine[mine.length - 1];
         if (!last) return;
         const seen = document.createElement('span');
-        seen.className = 'seen-label mt-0.5 mr-9 text-[10px] text-stone-400';
+        seen.className = 'seen-label mt-0.5 mr-9 text-[10px] text-muted';
         seen.textContent = 'Seen';
         last.appendChild(seen);
+    }
+
+    async function refreshOrderPanels() {
+        try {
+            const res = await fetch('/chat/order_panel_fragment.php?id=' + conversationId, { cache: 'no-store' });
+            if (!res.ok) return;
+            const html = await res.text();
+            if (desktopPanel) desktopPanel.innerHTML = html;
+            if (mobileSheetBody) mobileSheetBody.innerHTML = html;
+        } catch (e) {}
     }
 
     let pollInFlight = false;
@@ -489,6 +613,21 @@ require_once __DIR__ . '/../includes/header.php';
                     newMsgPill.classList.remove('hidden');
                 }
             }
+            if (data.order_sig !== undefined && data.order_sig !== lastOrderSig) {
+                if (lastOrderSig !== '') refreshOrderPanels();
+                lastOrderSig = data.order_sig;
+                if (mobileBar && mobileBarText) {
+                    if (data.order_sig === 'none' || !data.order_sig) {
+                        mobileBar.classList.add('hidden');
+                        mobileBar.classList.remove('flex');
+                    } else {
+                        const parts = data.order_sig.split(':');
+                        mobileBarText.textContent = `Order #${parts[0]} · ${parts[1]}`;
+                        mobileBar.classList.remove('hidden');
+                        mobileBar.classList.add('flex');
+                    }
+                }
+            }
             typingIndicator.classList.toggle('hidden', !data.other_typing);
             typingIndicator.classList.toggle('flex', !!data.other_typing);
             updateReadReceipt(data.other_read_id || 0);
@@ -497,22 +636,113 @@ require_once __DIR__ . '/../includes/header.php';
         }
     }
 
-    newMsgPill.addEventListener('click', () => {
-        list.scrollTop = list.scrollHeight;
-        newMsgPill.classList.add('hidden');
+    window.addEventListener('higoffe:order-placed', () => {
+        poll();
+        refreshOrderPanels();
     });
-    list.addEventListener('scroll', () => {
-        if (isNearBottom()) newMsgPill.classList.add('hidden');
+
+    newMsgPill.addEventListener('click', () => { list.scrollTop = list.scrollHeight; newMsgPill.classList.add('hidden'); });
+    list.addEventListener('scroll', () => { if (isNearBottom()) newMsgPill.classList.add('hidden'); });
+
+    // Mobile Order Bottom Sheet
+    document.getElementById('open-mobile-order-sheet')?.addEventListener('click', () => mobileSheet?.classList.remove('hidden'));
+    mobileBar?.addEventListener('click', () => mobileSheet?.classList.remove('hidden'));
+    document.getElementById('close-mobile-order-sheet')?.addEventListener('click', () => mobileSheet?.classList.add('hidden'));
+    mobileSheet?.addEventListener('click', e => { if (e.target === mobileSheet) mobileSheet.classList.add('hidden'); });
+
+    // Inline Pay Modal (PayMongo QR + Poll + Test Simulate)
+    const payOverlay = document.getElementById('pay-modal-overlay');
+    const payOidEl   = document.getElementById('pay-modal-oid');
+    const payAmtEl   = document.getElementById('pay-modal-amt');
+    const payQrArea  = document.getElementById('pay-modal-qr-area');
+    const payProofLk = document.getElementById('pay-modal-proof-link');
+    const paySimBtn  = document.getElementById('pay-modal-sim-btn');
+    let payPollTimer = null;
+    let activePayOid = 0;
+
+    function closePayModal() {
+        if (payPollTimer) { clearInterval(payPollTimer); payPollTimer = null; }
+        payOverlay?.classList.add('hidden');
+        payOverlay?.classList.remove('flex');
+        activePayOid = 0;
+    }
+
+    async function openPayModal(orderId, amount) {
+        activePayOid = orderId;
+        payOidEl.textContent = orderId;
+        payAmtEl.textContent = amount;
+        payProofLk.href = '/orders/view.php?id=' + orderId;
+        payQrArea.innerHTML = '<p class="text-xs text-muted">Generating QR Ph code…</p>';
+        if (paySimBtn) paySimBtn.classList.add('hidden');
+        payOverlay.classList.remove('hidden');
+        payOverlay.classList.add('flex');
+
+        try {
+            const fd = new URLSearchParams({ order_id: orderId });
+            const res = await fetch('/orders/paymongo_qr.php', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok || !data.ok || !data.qr_image) {
+                payQrArea.innerHTML = '<p class="text-xs text-muted">QR Ph unavailable — use "Upload payment screenshot" below.</p>';
+                return;
+            }
+            payQrArea.innerHTML = `<img src="${esc(data.qr_image)}" alt="QR Ph" class="h-52 w-52 rounded-2xl bg-white p-2 object-contain"><p class="mt-2 text-[11px] text-muted">Scan with GCash, Maya, or your banking app</p>`;
+            if (paySimBtn) paySimBtn.classList.remove('hidden');
+
+            payPollTimer = setInterval(async () => {
+                if (!activePayOid) return;
+                const pr = await fetch('/orders/paymongo_poll.php?id=' + activePayOid, { cache: 'no-store' });
+                const pd = await pr.json();
+                if (pd.paid) {
+                    closePayModal();
+                    window.higoffeToast && window.higoffeToast('Payment confirmed!', 'success');
+                    poll();
+                    refreshOrderPanels();
+                }
+            }, 3000);
+        } catch (err) {
+            payQrArea.innerHTML = '<p class="text-xs text-red-500">Could not load QR. Try uploading proof below.</p>';
+        }
+    }
+
+    document.addEventListener('click', e => {
+        const payBtn = e.target.closest('.pay-order-btn');
+        if (payBtn) {
+            openPayModal(payBtn.dataset.orderId, payBtn.dataset.amount || '0.00');
+            return;
+        }
+        if (e.target.closest('#close-pay-modal') || e.target === payOverlay) {
+            closePayModal();
+        }
+    });
+
+    paySimBtn?.addEventListener('click', async () => {
+        if (!activePayOid) return;
+        paySimBtn.disabled = true;
+        paySimBtn.textContent = 'Simulating…';
+        try {
+            const res = await fetch('/orders/paymongo_test_simulate.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'order_id=' + encodeURIComponent(activePayOid)
+            });
+            const data = await res.json();
+            if (data.paid) {
+                closePayModal();
+                window.higoffeToast && window.higoffeToast('Bayad na! Payment verified.', 'success');
+                poll();
+                refreshOrderPanels();
+            }
+        } finally {
+            paySimBtn.disabled = false;
+            paySimBtn.textContent = 'Test Mode: Simulate QR Payment';
+        }
     });
 
     // Reply mode
     function setReplyMode(row) {
         replyToId = row.dataset.messageId;
         replySenderEl.textContent = row.dataset.senderName || 'User';
-        const preview = row.dataset.msgType === 'image'
-            ? (row.dataset.msgBody || 'Photo')
-            : (row.dataset.msgBody || 'Message');
-        replyTextEl.textContent = preview;
+        replyTextEl.textContent = row.dataset.msgType === 'image' ? (row.dataset.msgBody || 'Photo') : (row.dataset.msgBody || 'Message');
         replyBar.classList.remove('hidden');
         replyBar.classList.add('flex');
         bodyInput.focus();
@@ -524,7 +754,6 @@ require_once __DIR__ . '/../includes/header.php';
     }
     document.getElementById('cancel-reply-btn').addEventListener('click', clearReplyMode);
 
-    // Image preview before upload/send
     function clearPendingImage() {
         pendingFile = null;
         if (pendingUrl) { URL.revokeObjectURL(pendingUrl); pendingUrl = null; }
@@ -534,64 +763,56 @@ require_once __DIR__ . '/../includes/header.php';
         updateSendBtnState();
     }
     document.getElementById('cancel-image-btn').addEventListener('click', clearPendingImage);
-
-    imageInput.addEventListener('change', function (e) {
-        const file = e.target.files[0];
-        if (!file) return;
+    imageInput.addEventListener('change', () => {
+        const f = imageInput.files && imageInput.files[0];
+        if (!f) { clearPendingImage(); return; }
+        pendingFile = f;
         if (pendingUrl) URL.revokeObjectURL(pendingUrl);
-        pendingFile = file;
-        pendingUrl  = URL.createObjectURL(file);
+        pendingUrl = URL.createObjectURL(f);
         imgThumb.src = pendingUrl;
-        imgNameEl.textContent = file.name;
+        imgNameEl.textContent = f.name;
         imgBar.classList.remove('hidden');
         imgBar.classList.add('flex');
         updateSendBtnState();
         bodyInput.focus();
     });
 
-    // Reaction picker & message actions delegation
     list.addEventListener('click', async function (e) {
-        const reactBtn = e.target.closest('.msg-react-trigger');
-        if (reactBtn) {
-            e.stopPropagation();
-            rxTargetId = reactBtn.dataset.messageId;
-            const rect = reactBtn.getBoundingClientRect();
-            rxPicker.style.top = Math.max(8, rect.top - 44) + 'px';
-            rxPicker.style.left = Math.min(window.innerWidth - 220, Math.max(8, rect.left - 80)) + 'px';
-            rxPicker.classList.remove('hidden');
-            rxPicker.classList.add('flex');
-            return;
-        }
-
-        const chip = e.target.closest('.reaction-chip');
-        if (chip) {
+        const rxChip = e.target.closest('.reaction-chip');
+        if (rxChip) {
             const res = await fetch('/chat/react_message.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'message_id=' + encodeURIComponent(chip.dataset.messageId) + '&reaction_type=' + encodeURIComponent(chip.dataset.reaction)
+                body: 'message_id=' + encodeURIComponent(rxChip.dataset.messageId) + '&reaction_type=' + encodeURIComponent(rxChip.dataset.reaction)
             });
             const data = await res.json();
             if (data.ok) renderReactionsRow(data.message_id, data.reactions);
             return;
         }
-
+        const reactBtn = e.target.closest('.msg-react-trigger');
+        if (reactBtn) {
+            rxTargetId = reactBtn.dataset.messageId;
+            const rect = reactBtn.getBoundingClientRect();
+            rxPicker.classList.remove('hidden');
+            rxPicker.classList.add('flex');
+            rxPicker.style.top  = Math.max(8, rect.top - 48) + 'px';
+            rxPicker.style.left = Math.min(window.innerWidth - 240, Math.max(8, rect.left - 80)) + 'px';
+            return;
+        }
         const replyBtn = e.target.closest('.msg-reply-btn');
         if (replyBtn) {
             const row = replyBtn.closest('.msg-row');
             if (row) setReplyMode(row);
             return;
         }
-
         const copyBtn = e.target.closest('.msg-copy-btn');
         if (copyBtn) {
             const row = copyBtn.closest('.msg-row');
-            if (row && navigator.clipboard) {
-                navigator.clipboard.writeText(row.dataset.msgBody || '');
-                window.higoffeToast && window.higoffeToast('Copied', 'success');
+            if (row && row.dataset.msgBody) {
+                navigator.clipboard.writeText(row.dataset.msgBody).then(() => window.higoffeToast && window.higoffeToast('Copied!', 'info'));
             }
             return;
         }
-
         const delBtn = e.target.closest('.msg-delete-btn');
         if (delBtn) {
             const mid = delBtn.dataset.messageId;
@@ -604,7 +825,6 @@ require_once __DIR__ . '/../includes/header.php';
             if (data.ok) syncDeletedMessages([parseInt(mid, 10)]);
             return;
         }
-
         const jumpBtn = e.target.closest('.reply-jump-btn');
         if (jumpBtn) {
             const target = document.getElementById('msg-' + jumpBtn.dataset.targetId);
@@ -639,7 +859,6 @@ require_once __DIR__ . '/../includes/header.php';
         }
     });
 
-    // Typing & auto-resize textarea
     let lastTypingPing = 0;
     function pingTyping() {
         const now = Date.now();
@@ -668,10 +887,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     async function sendText(body) {
         if (!body) return;
-        const payload = new URLSearchParams({
-            conversation_id: conversationId,
-            body: body
-        });
+        const payload = new URLSearchParams({ conversation_id: conversationId, body });
         if (replyToId) payload.append('reply_to_message_id', replyToId);
         await fetch('/chat/send_message.php', {
             method: 'POST',
@@ -692,9 +908,7 @@ require_once __DIR__ . '/../includes/header.php';
             sendBtn.disabled = true;
             status.textContent = 'Optimizing & uploading photo...';
             try {
-                const file = window.higoffeOptimizeImage
-                    ? await window.higoffeOptimizeImage(rawFile)
-                    : rawFile;
+                const file = window.higoffeOptimizeImage ? await window.higoffeOptimizeImage(rawFile) : rawFile;
                 const form = new FormData();
                 form.append('file', file);
                 form.append('token', uploadAuth.token);
@@ -704,16 +918,13 @@ require_once __DIR__ . '/../includes/header.php';
 
                 const res = await fetch(uploadAuth.workerUrl + '/upload', { method: 'POST', body: form });
                 const data = await res.json();
-                if (!data.ok) {
-                    status.textContent = data.error || 'Upload failed.';
-                    updateSendBtnState();
-                    return;
-                }
+                if (!data.ok) { status.textContent = data.error || 'Upload failed.'; updateSendBtnState(); return; }
+
                 const payload = new URLSearchParams({
                     conversation_id: conversationId,
                     type: 'image',
                     image_url: data.url,
-                    body: body
+                    body
                 });
                 if (replyToId) payload.append('reply_to_message_id', replyToId);
 
@@ -746,27 +957,13 @@ require_once __DIR__ . '/../includes/header.php';
     document.querySelectorAll('.quick-reply').forEach(btn => {
         btn.addEventListener('click', () => sendText(btn.dataset.text));
     });
+    document.querySelectorAll('.ctx-chip').forEach(btn => {
+        btn.addEventListener('click', () => sendText(btn.dataset.msg));
+    });
 
     list.scrollTop = list.scrollHeight;
     poll();
     const pollTimer = setInterval(poll, 2500);
 })();
-</script>
-<script>
-function higoffeRunChatTour() {
-    if (!window.HigoffeTour || !window.HigoffeTour.isDone('shell')) return;
-    var chatSteps = [];
-    <?php if ($role === 'seller'): ?>
-    chatSteps.push({ selector: '.quick-reply', title: 'Quick replies', description: 'Common responses, one tap — no retyping the same answers all day.' });
-    <?php else: ?>
-    chatSteps.push({ selector: 'a[href^="/orders/create_order_card.php"]', title: 'Start an order', description: 'Turn this conversation into an order once you know what to get.' });
-    <?php endif; ?>
-    chatSteps.push({ selector: '#body-input', title: 'Message', description: 'Type here — the other side sees a live "typing..." indicator.' });
-    chatSteps.push({ selector: 'label[title="Send a photo"]', title: 'Send a photo', description: 'Share a picture — handy for payment proof or a specific drink.' });
-    chatSteps.push({ selector: '#message-list', title: 'Read receipts', description: '"Seen" appears under your message once the other side has read it.' });
-    window.HigoffeTour.run('chat', chatSteps);
-}
-document.addEventListener('DOMContentLoaded', higoffeRunChatTour);
-document.addEventListener('turbo:load', higoffeRunChatTour);
 </script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

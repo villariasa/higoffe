@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/IdGenerator.php';
+require_once __DIR__ . '/OrderEvent.php';
+require_once __DIR__ . '/OrderItem.php';
 
 class Order {
     private PDO $pdo;
@@ -48,6 +50,7 @@ class Order {
             "additional_charges" => $additional_charges,
             "total_amount"       => $total_amount,
         ]);
+        (new OrderEvent($this->pdo))->log($order_id, 'created', $customer_user_id);
         return $order_id;
     }
 
@@ -78,7 +81,7 @@ class Order {
     // Guarded atomic transition. Returns false if the transition is
     // illegal, or if the order's status already moved on since the
     // caller last read it (rowCount() === 0) — see plan §5 / §8 scenario 2.
-    public function transition(int $order_id, string $from_label, string $to_label): bool {
+    public function transition(int $order_id, string $from_label, string $to_label, ?int $actor_user_id = null): bool {
         if (!in_array($to_label, $this->allowedTransitions[$from_label] ?? [], true)) {
             return false;
         }
@@ -89,7 +92,11 @@ class Order {
                   AND o.status_id = (SELECT status_id FROM order_statuses WHERE status_label = :from_label)";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["to_label" => $to_label, "from_label" => $from_label, "order_id" => $order_id]);
-        return $stmt->rowCount() === 1;
+        if ($stmt->rowCount() === 1) {
+            (new OrderEvent($this->pdo))->log($order_id, 'status:' . $to_label, $actor_user_id);
+            return true;
+        }
+        return false;
     }
 
     public function getAllowedNextStatuses(string $from_label, ?string $fulfillment_type = null): array {
@@ -104,31 +111,43 @@ class Order {
     // Manual payment-proof flow (stand-in for real online payment, which
     // was explicitly out of scope). Both steps are guarded atomic updates,
     // same pattern as transition() — a stale double-submit can't double-apply.
-    public function submitPaymentProof(int $order_id, string $proof_url): bool {
+    public function submitPaymentProof(int $order_id, string $proof_url, ?int $actor_user_id = null): bool {
         $sql = "UPDATE orders
                 SET payment_status = 'proof_submitted', payment_proof_url = :proof_url, updated_at = NOW()
                 WHERE order_id = :order_id AND payment_status = 'unpaid'";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["proof_url" => $proof_url, "order_id" => $order_id]);
-        return $stmt->rowCount() === 1;
+        if ($stmt->rowCount() === 1) {
+            (new OrderEvent($this->pdo))->log($order_id, 'payment:proof_submitted', $actor_user_id);
+            return true;
+        }
+        return false;
     }
 
-    public function confirmPayment(int $order_id): bool {
+    public function confirmPayment(int $order_id, ?int $actor_user_id = null): bool {
         $sql = "UPDATE orders
                 SET payment_status = 'confirmed', updated_at = NOW()
                 WHERE order_id = :order_id AND payment_status = 'proof_submitted'";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["order_id" => $order_id]);
-        return $stmt->rowCount() === 1;
+        if ($stmt->rowCount() === 1) {
+            (new OrderEvent($this->pdo))->log($order_id, 'payment:confirmed', $actor_user_id);
+            return true;
+        }
+        return false;
     }
 
-    public function confirmOnlinePayment(int $order_id): bool {
+    public function confirmOnlinePayment(int $order_id, ?int $actor_user_id = null): bool {
         $sql = "UPDATE orders
                 SET payment_status = 'confirmed', updated_at = NOW()
                 WHERE order_id = :order_id AND payment_status IN ('unpaid', 'proof_submitted')";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["order_id" => $order_id]);
-        return $stmt->rowCount() === 1;
+        if ($stmt->rowCount() === 1) {
+            (new OrderEvent($this->pdo))->log($order_id, 'payment:confirmed', $actor_user_id);
+            return true;
+        }
+        return false;
     }
 
     // Seller-facing mini summary (queue dashboard): completed orders +
@@ -204,7 +223,7 @@ class Order {
     // Returns the most recent non-terminal order for a conversation (for the
     // seller's chat header badge — shows order status while chatting).
     public function getActiveForConversation(int $conversation_id) {
-        $sql = "SELECT o.order_id, os.status_label
+        $sql = "SELECT o.order_id, os.status_label, o.total_amount, o.payment_status
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
                 WHERE o.conversation_id = :conversation_id
@@ -214,5 +233,78 @@ class Order {
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["conversation_id" => $conversation_id]);
         return $stmt->fetch() ?: null;
+    }
+
+    /**
+     * Full order details with items, addons, and event timeline map.
+     */
+    public function getWithItems(int $order_id): ?array {
+        $order = $this->getById($order_id);
+        if (!$order) return null;
+
+        $itemModel = new OrderItem($this->pdo);
+        $items = $itemModel->getForOrder($order_id);
+        foreach ($items as &$item) {
+            $item['addons'] = $itemModel->getAddonsForItem((int) $item['order_item_id']);
+        }
+        unset($item);
+
+        $order['items'] = $items;
+        $order['events'] = (new OrderEvent($this->pdo))->getMapForOrder($order_id);
+        return $order;
+    }
+
+    public function getPastForConversation(int $conversation_id, int $exclude_order_id = 0, int $limit = 5): array {
+        $sql = "SELECT o.order_id, o.total_amount, o.payment_status, o.fulfillment_type, o.created_at, os.status_label
+                FROM orders o
+                JOIN order_statuses os ON o.status_id = os.status_id
+                WHERE o.conversation_id = :conversation_id
+                  AND o.order_id != :exclude_id
+                ORDER BY o.created_at DESC
+                LIMIT :limit";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->bindValue(':conversation_id', $conversation_id, PDO::PARAM_INT);
+        $stmt->bindValue(':exclude_id', $exclude_order_id, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function getActiveForCustomerRail(int $customer_user_id): array {
+        $sql = "SELECT o.order_id, o.conversation_id, o.total_amount, o.payment_status, o.created_at,
+                       os.status_label, c.cafe_id, c.cafe_name, c.logo_url
+                FROM orders o
+                JOIN order_statuses os ON o.status_id = os.status_id
+                JOIN cafes c ON o.cafe_id = c.cafe_id
+                WHERE o.customer_user_id = :customer_user_id
+                  AND os.status_label NOT IN ('Completed', 'Cancelled')
+                ORDER BY o.updated_at DESC, o.created_at DESC";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(['customer_user_id' => $customer_user_id]);
+        return $stmt->fetchAll();
+    }
+
+    public function getRecentPaidForCafe(int $cafe_id, int $limit = 5): array {
+        $sql = "SELECT o.order_id, o.total_amount, o.updated_at, u.full_name AS customer_name,
+                       (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id) AS item_count
+                FROM orders o
+                JOIN users u ON o.customer_user_id = u.user_id
+                WHERE o.cafe_id = :cafe_id
+                  AND o.payment_status = 'confirmed'
+                ORDER BY o.updated_at DESC
+                LIMIT :limit";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->bindValue(':cafe_id', $cafe_id, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function countCustomerOrdersAtCafe(int $customer_user_id, int $cafe_id): int {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM orders WHERE customer_user_id = :c AND cafe_id = :cafe"
+        );
+        $stmt->execute(['c' => $customer_user_id, 'cafe' => $cafe_id]);
+        return (int) $stmt->fetchColumn();
     }
 }

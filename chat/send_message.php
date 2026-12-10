@@ -37,9 +37,10 @@ if ($reply_to_message_id !== null) {
     }
 }
 
+$conversationModel->requeueIfResolved($conversation_id, $user_id, $role);
 $slot = $conversationModel->viewerSlot($conversation, $user_id, $role);
 $message_id = $messageModel->create($conversation_id, $user_id, $message_type, $body, null, $image_url, $reply_to_message_id);
-$conversationModel->touchLastMessageAt($conversation_id);
+$conversationModel->touchLastMessageAt($conversation_id, $message_id);
 $conversationModel->clearTyping($conversation_id, $slot);
 $conversationModel->markRead($conversation_id, $slot, $message_id);
 

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Message.php';
+require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 $conversation_id = (int) ($_GET['conversation_id'] ?? 0);
@@ -20,7 +21,7 @@ header("Content-Type: application/json");
 header("Cache-Control: no-store");
 
 if (!$is_participant) {
-    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => 0]);
+    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => 0, "order_sig" => ""]);
     exit;
 }
 
@@ -30,10 +31,27 @@ if ($my_read_id > 0) {
 }
 
 $messageModel = new Message($pdo);
+$orderModel   = new Order($pdo);
 $messages     = $messageModel->getNewMessages($conversation_id, $after_id);
+foreach ($messages as &$m) {
+    if ($m['message_type'] === 'order_card' && !empty($m['order_id'])) {
+        $order = $orderModel->getWithItems((int) $m['order_id']);
+        if ($order) {
+            ob_start();
+            include __DIR__ . '/_receipt_card.php';
+            $m['order_html'] = ob_get_clean();
+        }
+    }
+}
+unset($m);
+
 $reactions    = $messageModel->getReactionsForConversation($conversation_id, $user_id);
 $deleted_ids  = $messageModel->getDeletedIdsForConversation($conversation_id);
 $other_status = $conversationModel->getOtherStatus($conversation_id, $slot);
+$active_stub  = $orderModel->getActiveForConversation($conversation_id);
+$order_sig    = $active_stub
+    ? ($active_stub['order_id'] . ':' . $active_stub['status_label'] . ':' . ($active_stub['payment_status'] ?? 'unpaid'))
+    : 'none';
 
 echo json_encode([
     "messages"      => $messages,
@@ -41,4 +59,5 @@ echo json_encode([
     "deleted_ids"   => $deleted_ids,
     "other_typing"  => $other_status['other_typing'],
     "other_read_id" => $other_status['other_read_id'],
+    "order_sig"     => $order_sig,
 ]);

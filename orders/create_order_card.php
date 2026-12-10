@@ -358,9 +358,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             }
                         }
 
+                        $conversationModel->requeueIfResolved($conversation_id, $user_id, 'customer');
                         $messageModel = new Message($pdo);
-                        $messageModel->create($conversation_id, $user_id, 'order_card', 'Order card', $order_id);
-                        $conversationModel->touchLastMessageAt($conversation_id);
+                        $order_msg_id = $messageModel->create($conversation_id, $user_id, 'order_card', 'Order card', $order_id);
+                        $conversationModel->touchLastMessageAt($conversation_id, $order_msg_id);
 
                         $total_fmt = '₱' . number_format($subtotal + $additional_charges, 2);
                         (new Notification($pdo))->create(
