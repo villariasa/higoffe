@@ -155,7 +155,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?php render_avatar($u['avatar_url'] ?? null, $u['full_name'], 'w-9 h-9', $u['last_active_at'] ?? null); ?>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-xs font-bold text-ink"><?= htmlspecialchars($u['full_name'], ENT_QUOTES, 'UTF-8') ?></p>
-                                    <p class="truncate text-[11px] text-muted"><?= htmlspecialchars($u['bio'] ?: 'Café lover', ENT_QUOTES, 'UTF-8') ?></p>
+                                    <p class="truncate text-[11px] text-muted"><?= htmlspecialchars(!empty($u['bio']) ? $u['bio'] : (($u['role'] ?? '') === 'seller' ? 'Café owner' : 'Café lover'), ENT_QUOTES, 'UTF-8') ?></p>
                                 </div>
                             </a>
                             <button type="button"
