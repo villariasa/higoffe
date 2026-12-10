@@ -1,11 +1,14 @@
 <?php
 require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../config/Uploads.php';
 require_once __DIR__ . '/../models/Post.php';
 require_once __DIR__ . '/../models/PostImage.php';
 require_once __DIR__ . '/../models/PostComment.php';
 require_once __DIR__ . '/../models/Product.php';
+require_once __DIR__ . '/../models/Cafe.php';
 require_once __DIR__ . '/../models/UserFollow.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/image_upload_multi_field.php';
 require_once __DIR__ . '/../includes/components.php';
 require_role(['customer', 'seller']);
 
@@ -15,9 +18,18 @@ $viewer_id = (int) $_SESSION['user_id'];
 $lat = isset($_GET['lat']) && is_numeric($_GET['lat']) ? (float) $_GET['lat'] : null;
 $lng = isset($_GET['lng']) && is_numeric($_GET['lng']) ? (float) $_GET['lng'] : null;
 $tab = (string) ($_GET['tab'] ?? 'foryou');
-if (!in_array($tab, ['foryou', 'following', 'nearby'], true)) {
+if (!in_array($tab, ['foryou', 'following', 'nearby', 'sips'], true)) {
     $tab = 'foryou';
 }
+
+$cafeModel = new Cafe($pdo);
+$all_cafes = $cafeModel->getAll();
+$own_cafe  = $_SESSION['role'] === 'seller' ? $cafeModel->getByOwner($viewer_id) : null;
+$post_as_cafe = $own_cafe !== null;
+$tag_product = null;
+$tag_product_id = 0;
+$upload_auth = Uploads::issueToken($viewer_id, 'post');
+$sip_upload_auth = Uploads::issueToken($viewer_id, 'sip');
 
 $productModel = new Product($pdo);
 $trending = $productModel->getTrending(5);
@@ -30,6 +42,8 @@ if ($tab === 'following') {
     $posts = $postModel->getFollowingFeed($viewer_id, 20);
 } elseif ($tab === 'nearby' && $lat !== null && $lng !== null) {
     $posts = $postModel->getNearbyFeed($viewer_id, $lat, $lng, 20);
+} elseif ($tab === 'sips') {
+    $posts = $postModel->getSipsFeed($viewer_id, 20);
 } else {
     $posts = $postModel->getDiscoveryFeed($viewer_id, 20);
 }
@@ -50,14 +64,28 @@ require_once __DIR__ . '/../includes/header.php';
             <?php render_search_bar('/cafes/discover.php', 'Search cafés, drinks, and posts…'); ?>
         </div>
 
+        <!-- Quick Composer Trigger (Moments + Sips + Daily Brew) -->
+        <div class="mb-3 flex items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
+            <?php render_avatar($_SESSION['avatar_url'] ?? null, $_SESSION['full_name'] ?? 'You', 'w-9 h-9'); ?>
+            <button type="button" id="open-composer-modal-btn" data-open-type="moment"
+                    class="flex-1 rounded-full border border-line bg-surface2 px-4 py-2 text-left text-xs font-medium text-muted transition hover:border-accent hover:text-ink">
+                Share a Moment or Daily Brew…
+            </button>
+            <button type="button" id="open-sip-modal-btn" data-open-type="sip"
+                    class="shrink-0 rounded-full bg-accent/15 px-3 py-2 text-[11px] font-extrabold text-accent transition hover:bg-accent hover:text-white">
+                + 15s Sip
+            </button>
+        </div>
+
         <!-- Feed Filter Tabs + Refresh -->
         <div class="mb-4 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5" role="tablist" aria-label="Feed filter">
+            <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto" role="tablist" aria-label="Feed filter">
                 <?php
                 $tabs = [
                     'foryou'    => ['label' => 'For You',   'icon' => 'sparkles'],
                     'following' => ['label' => 'Following', 'icon' => 'user-circle'],
                     'nearby'    => ['label' => 'Nearby',    'icon' => 'map-pin'],
+                    'sips'      => ['label' => 'Sips',      'icon' => 'photo'],
                 ];
                 foreach ($tabs as $key => $meta):
                     $isActive = $tab === $key;
@@ -476,13 +504,103 @@ require_once __DIR__ . '/../includes/header.php';
             if (submitBtn) submitBtn.disabled = false;
         }
     });
+
+    // Auto-pause Sip videos when scrolled out of view
+    if ('IntersectionObserver' in window) {
+        const sipObs = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (!entry.isIntersecting && !entry.target.paused) {
+                    entry.target.pause();
+                }
+            });
+        }, { threshold: 0.25 });
+        const observeSips = () => {
+            container.querySelectorAll('.sip-video').forEach(v => {
+                if (v.dataset.observed !== '1') {
+                    v.dataset.observed = '1';
+                    sipObs.observe(v);
+                }
+            });
+        };
+        observeSips();
+        new MutationObserver(observeSips).observe(container, { childList: true });
+    }
+})();
+</script>
+
+<!-- In-Feed Create Moment / Sip Modal -->
+<div id="create-post-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div class="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-line bg-cream text-ink shadow-2xl">
+        <div class="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
+            <h2 class="text-sm font-extrabold text-ink">Share to Higoffe</h2>
+            <button type="button" id="close-composer-modal-btn" class="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface2">&times;</button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4">
+            <?php $composer_is_modal = true; include __DIR__ . '/_composer_form.php'; ?>
+        </div>
+    </div>
+</div>
+<script src="/includes/image_upload_multi.js" defer></script>
+<script src="/includes/video_upload.js" defer></script>
+<script>
+(function () {
+    const modal = document.getElementById('create-post-modal');
+    if (!modal) return;
+
+    function openComposer(type) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        const btn = modal.querySelector('.composer-type-btn[data-type="' + (type === 'sip' ? 'sip' : 'moment') + '"]');
+        if (btn) btn.click();
+    }
+    function closeComposer() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    document.getElementById('open-composer-modal-btn')?.addEventListener('click', () => openComposer('moment'));
+    document.getElementById('open-sip-modal-btn')?.addEventListener('click', () => openComposer('sip'));
+    document.getElementById('close-composer-modal-btn')?.addEventListener('click', closeComposer);
+    modal.addEventListener('click', e => { if (e.target === modal) closeComposer(); });
+
+    const form = modal.querySelector('.higoffe-composer-form');
+    if (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const submitBtn = form.querySelector('.composer-submit-btn');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const res = await fetch('/feed/create_post.php', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: new FormData(form)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    throw new Error(data.error || 'Could not post.');
+                }
+                closeComposer();
+                window.higoffeToast && window.higoffeToast(data.post_type === 'sip' ? 'Sip shared!' : 'Moment shared!', 'success');
+                if (data.post_type === 'sip') {
+                    document.querySelector('.feed-tab-btn[data-tab="sips"]')?.click();
+                } else {
+                    document.getElementById('feed-refresh-btn')?.click();
+                }
+                form.reset();
+            } catch (err) {
+                window.higoffeToast && window.higoffeToast(err.message || 'Could not post.', 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+    }
 })();
 </script>
 <script>
 function higoffeRunFeedTour() {
     if (!window.HigoffeTour || !window.HigoffeTour.isDone('shell')) return;
     window.HigoffeTour.run('feed', [
-        { selector: '.feed-tab-btn', title: 'Filter your feed', description: 'Switch between For You, Following, and Nearby café posts.' },
+        { selector: '.feed-tab-btn', title: 'Filter your feed', description: 'Switch between For You, Following, Nearby, and Sips.' },
         { selector: '.like-btn', title: 'Like a post', description: 'Tap the heart to like a café moment.' },
         { selector: '.comment-toggle', title: 'Comment', description: 'Reply to a post — the author gets notified.' },
         { selector: '.save-btn', title: 'Save', description: 'Bookmark posts you want to revisit.' }

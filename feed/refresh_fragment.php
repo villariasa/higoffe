@@ -11,7 +11,7 @@ require_once __DIR__ . '/../includes/components.php';
 header('Cache-Control: no-store');
 
 $tab = (string) ($_GET['tab'] ?? 'foryou');
-if (!in_array($tab, ['foryou', 'following', 'nearby'], true)) {
+if (!in_array($tab, ['foryou', 'following', 'nearby', 'sips'], true)) {
     $tab = 'foryou';
 }
 
@@ -29,6 +29,8 @@ if ($tab === 'following') {
     $posts = $postModel->getFollowingFeed($viewer_id, 20, $exclude_ids);
 } elseif ($tab === 'nearby' && $lat !== null && $lng !== null) {
     $posts = $postModel->getNearbyFeed($viewer_id, $lat, $lng, 20, $exclude_ids);
+} elseif ($tab === 'sips') {
+    $posts = $postModel->getSipsFeed($viewer_id, 20, $exclude_ids);
 } else {
     $posts = $postModel->getDiscoveryFeed($viewer_id, 20, $exclude_ids);
 }
@@ -44,6 +46,8 @@ if (empty($posts)) {
         render_empty_state('map-pin', 'Location needed for Nearby', 'Tap "Location" at the top to see posts from cafés near you.');
     } elseif ($tab === 'nearby') {
         render_empty_state('map-pin', 'No nearby café posts yet', 'No cafés with pinned locations have posted yet.');
+    } elseif ($tab === 'sips') {
+        render_empty_state('photo', 'No Sips yet', 'Share a 15-second coffee-break clip from the composer!');
     } else {
         render_empty_state('storefront', 'No posts yet', 'Follow cafés and people from Explore, or share your first café moment.');
     }

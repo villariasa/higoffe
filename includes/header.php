@@ -16,11 +16,12 @@ if (!headers_sent()) {
     if ($csp_worker) {
         $csp_host = (string)(parse_url($csp_worker, PHP_URL_HOST) ?? '');
     }
-    $img_src  = "img-src 'self' data: https://*.tile.openstreetmap.org" . ($csp_host ? " https://{$csp_host}" : '');
-    $conn_src = "connect-src 'self' https://nominatim.openstreetmap.org" . ($csp_host ? " https://{$csp_host}" : '');
+    $img_src   = "img-src 'self' data: https://*.tile.openstreetmap.org" . ($csp_host ? " https://{$csp_host}" : '');
+    $media_src = "media-src 'self' blob:" . ($csp_host ? " https://{$csp_host}" : '');
+    $conn_src  = "connect-src 'self' https://nominatim.openstreetmap.org" . ($csp_host ? " https://{$csp_host}" : '');
     $script_cdns = "https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net";
     $style_cdns  = "https://cdnjs.cloudflare.com https://fonts.googleapis.com https://cdn.jsdelivr.net";
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' {$script_cdns}; script-src-elem 'self' 'unsafe-inline' {$script_cdns}; style-src 'self' 'unsafe-inline' {$style_cdns}; style-src-elem 'self' 'unsafe-inline' {$style_cdns}; font-src 'self' https://fonts.gstatic.com; {$img_src}; {$conn_src}; frame-ancestors 'none';");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' {$script_cdns}; script-src-elem 'self' 'unsafe-inline' {$script_cdns}; style-src 'self' 'unsafe-inline' {$style_cdns}; style-src-elem 'self' 'unsafe-inline' {$style_cdns}; font-src 'self' https://fonts.gstatic.com; {$img_src}; {$media_src}; {$conn_src}; frame-ancestors 'none';");
 }
 
 $media_host = Uploads::publicHost();

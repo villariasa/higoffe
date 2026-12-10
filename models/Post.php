@@ -149,6 +149,24 @@ class Post {
         return $stmt->fetchAll();
     }
 
+    // "Sips" feed: short 15s coffee-break videos, newest first.
+    public function getSipsFeed(int $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
+        $exClause = $this->excludeClause($exclude_ids);
+        $sql = $this->baseSelect() . "
+                WHERE p.is_deleted = FALSE
+                  AND p.post_type = 'sip'
+                  AND (p.visibility = 'public' OR p.author_user_id = :viewer_vis)" . $exClause . "
+                ORDER BY p.created_at DESC
+                LIMIT " . max(1, min(60, $limit));
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            'viewer_user_id' => $viewer_user_id,
+            'viewer_saved'   => $viewer_user_id,
+            'viewer_vis'     => $viewer_user_id,
+        ]);
+        return $stmt->fetchAll();
+    }
+
     // Single post with full metadata — used by feed/post.php.
     public function getByIdWithMeta(int $viewer_user_id, int $post_id) {
         $sql = $this->baseSelect() . " WHERE p.post_id = :post_id AND p.is_deleted = FALSE";
@@ -168,12 +186,25 @@ class Post {
         return $stmt->fetch();
     }
 
-    public function create(int $author_user_id, ?int $cafe_id, string $caption, array $image_urls, ?int $product_id = null, ?int $tagged_cafe_id = null, string $visibility = 'public') {
+    public function create(
+        int $author_user_id,
+        ?int $cafe_id,
+        string $caption,
+        array $image_urls,
+        ?int $product_id = null,
+        ?int $tagged_cafe_id = null,
+        string $visibility = 'public',
+        string $post_type = 'moment',
+        ?string $video_url = null,
+        ?int $video_duration = null,
+        ?string $brew_tag = null
+    ) {
         $visibility = $visibility === 'cafe_only' ? 'cafe_only' : 'public';
+        $post_type  = $post_type === 'sip' ? 'sip' : 'moment';
         $post_id = IdGenerator::next($this->pdo, 'posts', 'post_id');
         $cover_image = $image_urls[0] ?? '';
-        $sql = "INSERT INTO posts (post_id, author_user_id, cafe_id, tagged_cafe_id, product_id, visibility, caption, image_url)
-                VALUES (:post_id, :author_user_id, :cafe_id, :tagged_cafe_id, :product_id, :visibility, :caption, :image_url)";
+        $sql = "INSERT INTO posts (post_id, author_user_id, cafe_id, tagged_cafe_id, product_id, visibility, caption, image_url, post_type, video_url, video_duration, brew_tag)
+                VALUES (:post_id, :author_user_id, :cafe_id, :tagged_cafe_id, :product_id, :visibility, :caption, :image_url, :post_type, :video_url, :video_duration, :brew_tag)";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
             "post_id"        => $post_id,
@@ -184,6 +215,10 @@ class Post {
             "visibility"     => $visibility,
             "caption"        => $caption,
             "image_url"      => $cover_image,
+            "post_type"      => $post_type,
+            "video_url"      => $video_url,
+            "video_duration" => $video_duration,
+            "brew_tag"       => $brew_tag,
         ]);
 
         $postImageModel = new PostImage($this->pdo);

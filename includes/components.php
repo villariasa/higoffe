@@ -191,21 +191,36 @@ function render_product_chip(array $post): void {
 // has more than one. $images is the post_images rows for this post (can
 // be empty — falls back to the single posts.image_url cover).
 function render_post_media(array $post, array $images): void {
+    if (($post['post_type'] ?? 'moment') === 'sip' && !empty($post['video_url'])) {
+        $dur = !empty($post['video_duration']) ? ' · ' . (int) $post['video_duration'] . 's' : '';
+        ?>
+        <div class="relative mt-2.5 overflow-hidden rounded-2xl bg-black">
+            <video src="<?= htmlspecialchars($post['video_url'], ENT_QUOTES, 'UTF-8') ?>"
+                   controls playsinline loop muted preload="metadata"
+                   class="sip-video max-h-[78vh] w-full object-contain"></video>
+            <span class="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                Sip<?= htmlspecialchars($dur, ENT_QUOTES, 'UTF-8') ?>
+            </span>
+        </div>
+        <?php
+        return;
+    }
+
     if (empty($images)) {
         if (!empty($post['image_url'])) {
-            ?><img src="<?= htmlspecialchars($post['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2 max-h-80 w-full cursor-pointer rounded-xl object-cover"><?php
+            ?><img src="<?= htmlspecialchars($post['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2.5 max-h-[78vh] w-full cursor-pointer rounded-2xl bg-surface2/40 object-contain"><?php
         }
         return;
     }
     if (count($images) === 1) {
-        ?><img src="<?= htmlspecialchars($images[0]['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2 max-h-80 w-full cursor-pointer rounded-xl object-cover"><?php
+        ?><img src="<?= htmlspecialchars($images[0]['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2.5 max-h-[78vh] w-full cursor-pointer rounded-2xl bg-surface2/40 object-contain"><?php
         return;
     }
     ?>
-    <div class="post-carousel group relative mt-2">
-        <div class="carousel-track no-scrollbar flex snap-x snap-mandatory gap-0 overflow-x-auto rounded-xl">
+    <div class="post-carousel group relative mt-2.5">
+        <div class="carousel-track no-scrollbar flex snap-x snap-mandatory items-center gap-0 overflow-x-auto rounded-2xl bg-surface2/40">
             <?php foreach ($images as $img): ?>
-                <img src="<?= htmlspecialchars($img['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img h-80 w-full shrink-0 snap-center cursor-pointer object-cover">
+                <img src="<?= htmlspecialchars($img['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img max-h-[75vh] w-full shrink-0 snap-center cursor-pointer object-contain">
             <?php endforeach; ?>
         </div>
         <span class="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white carousel-counter">1/<?= count($images) ?></span>
