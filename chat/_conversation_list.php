@@ -21,16 +21,16 @@ if ($role === 'customer') {
 if (!function_exists('higoffe_msg_preview')) {
     function higoffe_msg_preview(array $conv, int $viewer_id): string {
         if (!empty($conv['active_order_id']) && !empty($conv['active_order_status'])) {
-            return '🧾 Order #' . (int) $conv['active_order_id'] . ' · ' . $conv['active_order_status'];
+            return 'Order #' . (int) $conv['active_order_id'] . ' · ' . $conv['active_order_status'];
         }
         $type = (string) ($conv['last_message_type'] ?? '');
         $body = trim((string) ($conv['last_message_body'] ?? ''));
         $mine = (int) ($conv['last_message_sender_id'] ?? 0) === $viewer_id;
         if ($type === 'image') {
-            return ($mine ? 'You: ' : '') . '📷 Photo';
+            return ($mine ? 'You: ' : '') . 'Sent a photo';
         }
         if ($type === 'order_card') {
-            return ($mine ? 'You: ' : '') . '🧾 Sent an order';
+            return ($mine ? 'You: ' : '') . 'Sent an order';
         }
         if ($body === '') {
             return 'Start a conversation';

@@ -76,7 +76,7 @@ $is_saved     = !empty($post['saved_by_viewer']);
     <?php if (!empty($post['brew_tag'])): ?>
         <div class="mt-2">
             <span class="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-accent">
-                &#9749; <?= htmlspecialchars($post['brew_tag'], ENT_QUOTES, 'UTF-8') ?>
+                <?php icon('sparkles', 'w-3 h-3'); ?> <?= htmlspecialchars($post['brew_tag'], ENT_QUOTES, 'UTF-8') ?>
             </span>
         </div>
     <?php endif; ?>

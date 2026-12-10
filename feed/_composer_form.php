@@ -3,7 +3,13 @@
 // Expects in scope: $all_cafes, $own_cafe, $post_as_cafe, $tag_product, $tag_product_id, $upload_auth, $sip_upload_auth.
 // Optional: $composer_is_modal (bool).
 $composer_is_modal = $composer_is_modal ?? false;
-$brew_prompts = ['Morning Brew', 'Study Spot', 'New Drop', 'Matcha Mood', 'Hidden Gem'];
+$brew_prompts = [
+    ['label' => 'Morning Brew', 'icon' => 'sun'],
+    ['label' => 'Study Spot',   'icon' => 'academic-cap'],
+    ['label' => 'New Drop',     'icon' => 'sparkles'],
+    ['label' => 'Matcha Mood',  'icon' => 'beaker'],
+    ['label' => 'Hidden Gem',   'icon' => 'map-pin'],
+];
 ?>
 <form method="post" action="/feed/create_post.php" class="higoffe-composer-form space-y-3.5" data-ajax="<?= $composer_is_modal ? '1' : '0' ?>">
     <input type="hidden" name="post_type" value="moment" class="composer-post-type">
@@ -11,11 +17,13 @@ $brew_prompts = ['Morning Brew', 'Study Spot', 'New Drop', 'Matcha Mood', 'Hidde
 
     <!-- Format Switcher: Moment vs Sip (15s Video) -->
     <div class="flex items-center gap-2 rounded-2xl border border-line bg-surface2 p-1">
-        <button type="button" class="composer-type-btn flex-1 rounded-xl bg-accent py-2 text-xs font-extrabold text-white transition" data-type="moment">
-            &#128247; Moment <span class="font-normal opacity-85">(Photos)</span>
+        <button type="button" class="composer-type-btn flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent py-2 text-xs font-extrabold text-white transition" data-type="moment">
+            <?php icon('photo', 'w-4 h-4'); ?>
+            <span>Moment <span class="font-normal opacity-85">(Photos)</span></span>
         </button>
-        <button type="button" class="composer-type-btn flex-1 rounded-xl py-2 text-xs font-extrabold text-muted transition hover:text-ink" data-type="sip">
-            &#127916; Sip <span class="font-normal opacity-85">(15s Video)</span>
+        <button type="button" class="composer-type-btn flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold text-muted transition hover:text-ink" data-type="sip">
+            <?php icon('video-camera', 'w-4 h-4'); ?>
+            <span>Sip <span class="font-normal opacity-85">(15s Video)</span></span>
         </button>
     </div>
 
@@ -25,9 +33,10 @@ $brew_prompts = ['Morning Brew', 'Study Spot', 'New Drop', 'Matcha Mood', 'Hidde
         <div class="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
             <?php foreach ($brew_prompts as $bp): ?>
                 <button type="button"
-                        class="brew-chip shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold text-muted transition hover:border-accent hover:text-ink"
-                        data-brew="<?= htmlspecialchars($bp, ENT_QUOTES, 'UTF-8') ?>">
-                    &#9749; <?= htmlspecialchars($bp, ENT_QUOTES, 'UTF-8') ?>
+                        class="brew-chip inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-bold text-muted transition hover:border-accent hover:text-ink"
+                        data-brew="<?= htmlspecialchars($bp['label'], ENT_QUOTES, 'UTF-8') ?>">
+                    <?php icon($bp['icon'], 'w-3.5 h-3.5'); ?>
+                    <span><?= htmlspecialchars($bp['label'], ENT_QUOTES, 'UTF-8') ?></span>
                 </button>
             <?php endforeach; ?>
         </div>
@@ -74,6 +83,7 @@ $brew_prompts = ['Morning Brew', 'Study Spot', 'New Drop', 'Matcha Mood', 'Hidde
             <input type="hidden" name="video_duration" value="">
 
             <label class="sip-pick-label flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface2/60 px-4 py-6 text-center transition hover:border-accent">
+                <span class="mb-1.5 text-accent"><?php icon('video-camera', 'w-7 h-7'); ?></span>
                 <span class="text-sm font-extrabold text-ink">Upload a 15-second Sip</span>
                 <span class="mt-1 text-[11px] text-muted">MP4, WebM, or MOV &middot; max 15s &middot; max 25 MB</span>
                 <input type="file" class="sip-video-input hidden" accept="video/mp4,video/webm,video/quicktime">
@@ -144,7 +154,7 @@ $brew_prompts = ['Morning Brew', 'Study Spot', 'New Drop', 'Matcha Mood', 'Hidde
                 typeInput.value = t;
                 form.querySelectorAll('.composer-type-btn').forEach(function (b) {
                     const on = b.dataset.type === t;
-                    b.className = 'composer-type-btn flex-1 rounded-xl py-2 text-xs font-extrabold transition ' +
+                    b.className = 'composer-type-btn flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-extrabold transition ' +
                         (on ? 'bg-accent text-white' : 'text-muted hover:text-ink');
                 });
                 momentBox.classList.toggle('hidden', t !== 'moment');
@@ -160,7 +170,7 @@ $brew_prompts = ['Morning Brew', 'Study Spot', 'New Drop', 'Matcha Mood', 'Hidde
                 brewInput.value = already ? '' : val;
                 form.querySelectorAll('.brew-chip').forEach(function (c) {
                     const on = !already && c === chip;
-                    c.className = 'brew-chip shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition ' +
+                    c.className = 'brew-chip inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition ' +
                         (on ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted hover:border-accent hover:text-ink');
                 });
             });

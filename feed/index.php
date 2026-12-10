@@ -72,8 +72,9 @@ require_once __DIR__ . '/../includes/header.php';
                 Share a Moment or Daily Brew…
             </button>
             <button type="button" id="open-sip-modal-btn" data-open-type="sip"
-                    class="shrink-0 rounded-full bg-accent/15 px-3 py-2 text-[11px] font-extrabold text-accent transition hover:bg-accent hover:text-white">
-                + 15s Sip
+                    class="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-3 py-2 text-[11px] font-extrabold text-accent transition hover:bg-accent hover:text-white">
+                <?php icon('video-camera', 'w-3.5 h-3.5'); ?>
+                <span>15s Sip</span>
             </button>
         </div>
 
@@ -85,7 +86,7 @@ require_once __DIR__ . '/../includes/header.php';
                     'foryou'    => ['label' => 'For You',   'icon' => 'sparkles'],
                     'following' => ['label' => 'Following', 'icon' => 'user-circle'],
                     'nearby'    => ['label' => 'Nearby',    'icon' => 'map-pin'],
-                    'sips'      => ['label' => 'Sips',      'icon' => 'photo'],
+                    'sips'      => ['label' => 'Sips',      'icon' => 'video-camera'],
                 ];
                 foreach ($tabs as $key => $meta):
                     $isActive = $tab === $key;
