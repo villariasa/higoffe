@@ -4,8 +4,9 @@
         if (field.dataset.bound === '1') return;
         field.dataset.bound = '1';
 
-        const input      = field.querySelector('.sip-video-input');
-        const urlInput   = field.querySelector('input[name="video_url"]');
+        const input       = field.querySelector('.sip-video-input');
+        const cameraInput = field.querySelector('.sip-camera-input');
+        const urlInput    = field.querySelector('input[name="video_url"]');
         const durInput   = field.querySelector('input[name="video_duration"]');
         const previewBox = field.querySelector('.sip-preview-box');
         const previewVid = field.querySelector('.sip-preview-video');
@@ -27,24 +28,24 @@
             previewBox.classList.add('hidden');
             pickLabel.classList.remove('hidden');
             statusEl.textContent = '';
-            input.value = '';
+            if (input) input.value = '';
+            if (cameraInput) cameraInput.value = '';
         }
 
         removeBtn?.addEventListener('click', reset);
 
-        input?.addEventListener('change', function () {
-            const file = input.files && input.files[0];
+        function handleVideoFile(file, srcInput) {
             if (!file) return;
 
             const allowed = ['video/mp4', 'video/webm', 'video/quicktime'];
             if (file.type && !allowed.includes(file.type)) {
                 window.higoffeToast && window.higoffeToast('Use MP4, WebM, or MOV video.', 'warning');
-                input.value = '';
+                srcInput.value = '';
                 return;
             }
             if (file.size > maxMb * 1024 * 1024) {
                 window.higoffeToast && window.higoffeToast('Video must be under ' + maxMb + ' MB.', 'warning');
-                input.value = '';
+                srcInput.value = '';
                 return;
             }
 
@@ -58,7 +59,7 @@
                 if (probe.duration > maxSecs) {
                     URL.revokeObjectURL(blobUrl);
                     window.higoffeToast && window.higoffeToast('Sips are limited to 15 seconds (' + Math.ceil(probe.duration) + 's selected).', 'warning');
-                    input.value = '';
+                    srcInput.value = '';
                     return;
                 }
 
@@ -95,9 +96,12 @@
             probe.onerror = function () {
                 URL.revokeObjectURL(blobUrl);
                 window.higoffeToast && window.higoffeToast('Could not read video file.', 'error');
-                input.value = '';
+                srcInput.value = '';
             };
-        });
+        }
+
+        input?.addEventListener('change', function () { handleVideoFile(input.files && input.files[0], input); });
+        cameraInput?.addEventListener('change', function () { handleVideoFile(cameraInput.files && cameraInput.files[0], cameraInput); });
     }
 
     function initAll() {

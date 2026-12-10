@@ -82,12 +82,20 @@ $brew_prompts = [
             <input type="hidden" name="video_url" value="">
             <input type="hidden" name="video_duration" value="">
 
-            <label class="sip-pick-label flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface2/60 px-4 py-6 text-center transition hover:border-accent">
-                <span class="mb-1.5 text-accent"><?php icon('video-camera', 'w-7 h-7'); ?></span>
-                <span class="text-sm font-extrabold text-ink">Upload a 15-second Sip</span>
-                <span class="mt-1 text-[11px] text-muted">MP4, WebM, or MOV &middot; max 15s &middot; max 25 MB</span>
-                <input type="file" class="sip-video-input hidden" accept="video/mp4,video/webm,video/quicktime">
-            </label>
+            <div class="sip-pick-label flex gap-2">
+                <label class="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface2/60 px-3 py-5 text-center transition hover:border-accent">
+                    <span class="mb-1 text-accent"><?php icon('video-camera', 'w-6 h-6'); ?></span>
+                    <span class="text-xs font-extrabold text-ink">Choose video</span>
+                    <span class="mt-0.5 text-[10px] text-muted">Max 15s &middot; 25 MB</span>
+                    <input type="file" class="sip-video-input hidden" accept="video/mp4,video/webm,video/quicktime">
+                </label>
+                <label class="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface2/60 px-3 py-5 text-center transition hover:border-accent">
+                    <span class="mb-1 text-accent"><?php icon('camera', 'w-6 h-6'); ?></span>
+                    <span class="text-xs font-extrabold text-ink">Record 15s Sip</span>
+                    <span class="mt-0.5 text-[10px] text-muted">Use camera</span>
+                    <input type="file" class="sip-camera-input hidden" accept="video/*" capture="environment">
+                </label>
+            </div>
 
             <div class="sip-preview-box relative hidden overflow-hidden rounded-2xl bg-black">
                 <video class="sip-preview-video max-h-72 w-full object-contain" controls playsinline loop muted></video>
