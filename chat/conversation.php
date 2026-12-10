@@ -113,12 +113,12 @@ $past_orders_list  = (!$is_peer && $role === 'customer') ? $orderModel->getPastF
 $last_past_order   = $past_orders_list[0] ?? null;
 
 $quick_replies = [
-    "Hi! What can I get started for you today? ☕",
+    "Hi! What can I get started for you today?",
     "That's available — any size or add-ons?",
     "Got it, I'm preparing your order now.",
     "Your order is confirmed! We'll get it ready soon.",
-    "Your order is ready for pickup! 🎉",
-    "Payment confirmed, thank you! 🙏",
+    "Your order is ready for pickup!",
+    "Payment confirmed, thank you!",
     "Sorry, that item is currently unavailable. Can I suggest something else?",
     "Could you please send your payment proof?",
 ];

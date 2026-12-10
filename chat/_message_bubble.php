@@ -16,9 +16,18 @@ if ($m['message_type'] === 'system') {
         </div>
         <?php
     } else {
+        $sysIcon = 'sparkles';
+        if (stripos($sysBody, 'confirmed') !== false || stripos($sysBody, 'Bayad na') !== false || stripos($sysBody, 'completed') !== false) {
+            $sysIcon = 'check-circle';
+        } elseif (stripos($sysBody, 'cancelled') !== false) {
+            $sysIcon = 'x-circle';
+        }
         ?>
         <div class="my-2 flex justify-center" data-message-id="<?= (int) $m['message_id'] ?>">
-            <span class="rounded-full bg-surface2 px-3 py-1 text-[11px] font-semibold text-muted"><?= htmlspecialchars($sysBody, ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1 text-[11px] font-semibold text-muted">
+                <?php icon($sysIcon, 'w-3.5 h-3.5 text-accent shrink-0'); ?>
+                <span><?= htmlspecialchars($sysBody, ENT_QUOTES, 'UTF-8') ?></span>
+            </span>
         </div>
         <?php
     }

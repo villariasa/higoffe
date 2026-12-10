@@ -27,10 +27,10 @@ if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
     $success = $orderModel->transition($order_id, $order['status_label'], $to_label, (int) $_SESSION['user_id']);
     if ($success) {
         $statusMessages = [
-            'Confirmed'        => 'Your order has been confirmed! 🎉',
-            'Preparing'        => 'Your order is being prepared. ☕',
+            'Confirmed'        => 'Your order has been confirmed!',
+            'Preparing'        => 'Your order is being prepared.',
             'Ready for Pickup' => 'Your order is ready for pickup!',
-            'Out for Delivery' => 'Your order is out for delivery! 🛵',
+            'Out for Delivery' => 'Your order is out for delivery!',
             'Completed'        => 'Your order is complete. Thank you!',
             'Cancelled'        => 'Your order was cancelled. Please contact the café for details.',
         ];
@@ -43,11 +43,11 @@ if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
 
         // Key-step system bubbles in the conversation (skip Preparing to avoid spam)
         $chatBubbles = [
-            'Confirmed'        => "✅ Café confirmed Order #{$order_id} — you can pay now!",
-            'Ready for Pickup' => "🎉 Order #{$order_id} is ready for pickup!",
-            'Out for Delivery' => "🛵 Order #{$order_id} is out for delivery!",
-            'Completed'        => "☕ Order #{$order_id} completed — thank you!",
-            'Cancelled'        => "❌ Order #{$order_id} was cancelled.",
+            'Confirmed'        => "Café confirmed Order #{$order_id} — you can pay now!",
+            'Ready for Pickup' => "Order #{$order_id} is ready for pickup!",
+            'Out for Delivery' => "Order #{$order_id} is out for delivery!",
+            'Completed'        => "Order #{$order_id} completed — thank you!",
+            'Cancelled'        => "Order #{$order_id} was cancelled.",
         ];
         if (isset($chatBubbles[$to_label])) {
             $mid = (new Message($pdo))->createSystem((int) $order['conversation_id'], (int) $_SESSION['user_id'], $chatBubbles[$to_label]);

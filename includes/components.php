@@ -195,11 +195,12 @@ function render_post_media(array $post, array $images): void {
         $dur = !empty($post['video_duration']) ? ' · ' . (int) $post['video_duration'] . 's' : '';
         ?>
         <div class="relative mt-2.5 overflow-hidden rounded-2xl bg-black">
-            <video src="<?= htmlspecialchars($post['video_url'], ENT_QUOTES, 'UTF-8') ?>"
+            <video src="<?= htmlspecialchars($post['video_url'], ENT_QUOTES, 'UTF-8') ?>#t=0.001"
                    controls playsinline loop muted preload="metadata"
                    class="sip-video max-h-[78vh] w-full object-contain"></video>
-            <span class="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                Sip<?= htmlspecialchars($dur, ENT_QUOTES, 'UTF-8') ?>
+            <span class="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                <?php icon('video-camera', 'w-3 h-3'); ?>
+                <span>Sip<?= htmlspecialchars($dur, ENT_QUOTES, 'UTF-8') ?></span>
             </span>
         </div>
         <?php

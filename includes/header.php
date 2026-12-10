@@ -16,8 +16,13 @@ if (!headers_sent()) {
     if ($csp_worker) {
         $csp_host = (string)(parse_url($csp_worker, PHP_URL_HOST) ?? '');
     }
-    $img_src   = "img-src 'self' data: https://*.tile.openstreetmap.org" . ($csp_host ? " https://{$csp_host}" : '');
-    $media_src = "media-src 'self' blob:" . ($csp_host ? " https://{$csp_host}" : '');
+    $pub_host = Uploads::publicHost();
+    $media_hosts = trim(implode(' ', array_unique(array_filter([
+        $csp_host ? "https://{$csp_host}" : '',
+        $pub_host ? "https://{$pub_host}" : '',
+    ]))));
+    $img_src   = "img-src 'self' data: blob: https://*.tile.openstreetmap.org" . ($media_hosts ? " {$media_hosts}" : '');
+    $media_src = "media-src 'self' blob:" . ($media_hosts ? " {$media_hosts}" : '');
     $conn_src  = "connect-src 'self' https://nominatim.openstreetmap.org" . ($csp_host ? " https://{$csp_host}" : '');
     $script_cdns = "https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net";
     $style_cdns  = "https://cdnjs.cloudflare.com https://fonts.googleapis.com https://cdn.jsdelivr.net";
