@@ -6,8 +6,9 @@ require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 $conversation_id = (int) ($_GET['conversation_id'] ?? 0);
-$after_id = (int) ($_GET['after_id'] ?? 0);
-$my_read_id = (int) ($_GET['my_read_id'] ?? 0);
+$after_id        = (int) ($_GET['after_id'] ?? 0);
+$my_read_id      = (int) ($_GET['my_read_id'] ?? 0);
+$client_order_sig = (string) ($_GET['order_sig'] ?? '');
 
 $pdo = (new Database())->connect();
 $conversationModel = new Conversation($pdo);
@@ -21,7 +22,7 @@ header("Content-Type: application/json");
 header("Cache-Control: no-store");
 
 if (!$is_participant) {
-    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => 0, "order_sig" => ""]);
+    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => 0, "order_sig" => "none", "active_order_sig" => "none"]);
     exit;
 }
 
@@ -48,16 +49,48 @@ unset($m);
 $reactions    = $messageModel->getReactionsForConversation($conversation_id, $user_id);
 $deleted_ids  = $messageModel->getDeletedIdsForConversation($conversation_id);
 $other_status = $conversationModel->getOtherStatus($conversation_id, $slot);
-$active_stub  = $orderModel->getActiveForConversation($conversation_id);
-$order_sig    = $active_stub
+
+$active_stub = $orderModel->getActiveForConversation($conversation_id);
+$active_order_sig = $active_stub
     ? ($active_stub['order_id'] . ':' . $active_stub['status_label'] . ':' . ($active_stub['payment_status'] ?? 'unpaid'))
     : 'none';
 
+// Latest order in this conversation (including Completed/Cancelled) so receipt
+// cards in chat also update live when an order finishes.
+$latest_stmt = $pdo->prepare(
+    "SELECT o.order_id, os.status_label, o.payment_status
+     FROM orders o
+     JOIN order_statuses os ON o.status_id = os.status_id
+     WHERE o.conversation_id = :cid
+     ORDER BY o.created_at DESC
+     LIMIT 1"
+);
+$latest_stmt->execute(['cid' => $conversation_id]);
+$latest_stub = $latest_stmt->fetch();
+$order_sig = $latest_stub
+    ? ($latest_stub['order_id'] . ':' . $latest_stub['status_label'] . ':' . ($latest_stub['payment_status'] ?? 'unpaid'))
+    : 'none';
+
+$updated_order_id = 0;
+$updated_order_html = '';
+if ($client_order_sig !== '' && $client_order_sig !== $order_sig && $latest_stub) {
+    $order = $orderModel->getWithItems((int) $latest_stub['order_id']);
+    if ($order) {
+        $updated_order_id = (int) $order['order_id'];
+        ob_start();
+        include __DIR__ . '/_receipt_card.php';
+        $updated_order_html = ob_get_clean();
+    }
+}
+
 echo json_encode([
-    "messages"      => $messages,
-    "reactions"     => $reactions,
-    "deleted_ids"   => $deleted_ids,
-    "other_typing"  => $other_status['other_typing'],
-    "other_read_id" => $other_status['other_read_id'],
-    "order_sig"     => $order_sig,
+    "messages"           => $messages,
+    "reactions"          => $reactions,
+    "deleted_ids"        => $deleted_ids,
+    "other_typing"       => $other_status['other_typing'],
+    "other_read_id"      => $other_status['other_read_id'],
+    "order_sig"          => $order_sig,
+    "active_order_sig"   => $active_order_sig,
+    "updated_order_id"   => $updated_order_id,
+    "updated_order_html" => $updated_order_html,
 ]);

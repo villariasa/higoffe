@@ -12,7 +12,7 @@ $total = (float) ($order['total_amount'] ?? 0);
 $charges = (float) ($order['additional_charges'] ?? 0);
 $items = $order['items'] ?? [];
 ?>
-<div class="w-[270px] sm:w-[300px] rounded-2xl border border-line bg-surface p-3.5 text-ink shadow-sm">
+<div class="w-[270px] sm:w-[300px] rounded-2xl border border-line bg-surface p-3.5 text-ink shadow-sm" data-receipt-order-id="<?= $oid ?>">
     <div class="flex items-center justify-between gap-2 border-b border-dashed border-line pb-2">
         <div class="flex items-center gap-1.5 min-w-0">
             <?php icon('receipt', 'w-4 h-4 shrink-0 text-accent'); ?>

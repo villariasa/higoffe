@@ -97,6 +97,18 @@ if ($is_peer) {
 }
 
 $active_order_stub = !$is_peer ? $orderModel->getActiveForConversation($conversation_id) : null;
+$latest_order_sig = 'none';
+if (!$is_peer) {
+    $ls_stmt = $pdo->prepare(
+        "SELECT o.order_id, os.status_label, o.payment_status
+         FROM orders o JOIN order_statuses os ON o.status_id = os.status_id
+         WHERE o.conversation_id = :cid ORDER BY o.created_at DESC LIMIT 1"
+    );
+    $ls_stmt->execute(['cid' => $conversation_id]);
+    if ($ls_row = $ls_stmt->fetch()) {
+        $latest_order_sig = $ls_row['order_id'] . ':' . $ls_row['status_label'] . ':' . ($ls_row['payment_status'] ?? 'unpaid');
+    }
+}
 $past_orders_list  = (!$is_peer && $role === 'customer') ? $orderModel->getPastForConversation($conversation_id, $active_order_stub ? (int) $active_order_stub['order_id'] : 0, 1) : [];
 $last_past_order   = $past_orders_list[0] ?? null;
 
@@ -369,7 +381,7 @@ require_once __DIR__ . '/../includes/header.php';
     const mobileBarText  = document.getElementById('mobile-live-order-text');
 
     const EMOJI_MAP = { like: '👍', love: '❤️', laugh: '😂', wow: '😮', sad: '😢', thanks: '🙏' };
-    let lastOrderSig = '';
+    let lastOrderSig = <?= json_encode($latest_order_sig) ?>;
 
     const uploadAuth = {
         workerUrl: <?= json_encode($upload_auth['worker_url']) ?>,
@@ -590,7 +602,7 @@ require_once __DIR__ . '/../includes/header.php';
         pollInFlight = true;
         try {
             const wasNearBottom = isNearBottom();
-            const res = await fetch('/chat/poll_messages.php?conversation_id=' + conversationId + '&after_id=' + afterId + '&my_read_id=' + afterId, { cache: 'no-store' });
+            const res = await fetch('/chat/poll_messages.php?conversation_id=' + conversationId + '&after_id=' + afterId + '&my_read_id=' + afterId + '&order_sig=' + encodeURIComponent(lastOrderSig), { cache: 'no-store' });
             const data = await res.json();
             const rows = data.messages || [];
             let appended = 0;
@@ -614,18 +626,23 @@ require_once __DIR__ . '/../includes/header.php';
                 }
             }
             if (data.order_sig !== undefined && data.order_sig !== lastOrderSig) {
-                if (lastOrderSig !== '') refreshOrderPanels();
                 lastOrderSig = data.order_sig;
-                if (mobileBar && mobileBarText) {
-                    if (data.order_sig === 'none' || !data.order_sig) {
-                        mobileBar.classList.add('hidden');
-                        mobileBar.classList.remove('flex');
-                    } else {
-                        const parts = data.order_sig.split(':');
-                        mobileBarText.textContent = `Order #${parts[0]} · ${parts[1]}`;
-                        mobileBar.classList.remove('hidden');
-                        mobileBar.classList.add('flex');
-                    }
+                refreshOrderPanels();
+                if (data.updated_order_id && data.updated_order_html) {
+                    list.querySelectorAll('[data-receipt-order-id="' + data.updated_order_id + '"]').forEach(el => {
+                        el.outerHTML = data.updated_order_html;
+                    });
+                }
+            }
+            if (mobileBar && mobileBarText && data.active_order_sig !== undefined) {
+                if (data.active_order_sig === 'none' || !data.active_order_sig) {
+                    mobileBar.classList.add('hidden');
+                    mobileBar.classList.remove('flex');
+                } else {
+                    const parts = data.active_order_sig.split(':');
+                    mobileBarText.textContent = `Order #${parts[0]} · ${parts[1]}`;
+                    mobileBar.classList.remove('hidden');
+                    mobileBar.classList.add('flex');
                 }
             }
             typingIndicator.classList.toggle('hidden', !data.other_typing);
@@ -974,6 +991,7 @@ require_once __DIR__ . '/../includes/header.php';
     scrollToBottom();
     requestAnimationFrame(scrollToBottom);
     document.addEventListener('turbo:load', scrollToBottom);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     poll();
     const pollTimer = setInterval(poll, 2500);
 })();
