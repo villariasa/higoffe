@@ -60,7 +60,7 @@ $return_to = '/chat/conversation.php?id=' . (int) $conversation_id;
                 <div class="mt-3 flex flex-wrap gap-1.5">
                     <?php foreach ($nextStatuses as $nextLabel): ?>
                         <?php $isCancel = ($nextLabel === 'Cancelled'); ?>
-                        <form method="post" action="/orders/update_status.php" class="flex-1 min-w-[110px]" <?= $isCancel ? 'data-confirm="Cancel this order?"' : '' ?>>
+                        <form method="post" action="/orders/update_status.php" class="seller-ajax-form flex-1 min-w-[110px]" <?= $isCancel ? 'data-confirm-ajax="Cancel this order?"' : '' ?>>
                             <input type="hidden" name="order_id" value="<?= $poid ?>">
                             <input type="hidden" name="from_status" value="<?= htmlspecialchars($pStatus, ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="to_status" value="<?= htmlspecialchars($nextLabel, ENT_QUOTES, 'UTF-8') ?>">
@@ -85,7 +85,7 @@ $return_to = '/chat/conversation.php?id=' . (int) $conversation_id;
                     <?php if (!empty($panel_order['payment_proof_url'])): ?>
                         <img src="<?= htmlspecialchars($panel_order['payment_proof_url'], ENT_QUOTES, 'UTF-8') ?>" alt="Proof" class="lightbox-img mb-2 h-28 w-full cursor-pointer rounded-xl border border-line object-cover">
                     <?php endif; ?>
-                    <form method="post" action="/orders/confirm_payment.php">
+                    <form method="post" action="/orders/confirm_payment.php" class="seller-ajax-form">
                         <input type="hidden" name="order_id" value="<?= $poid ?>">
                         <input type="hidden" name="return_to" value="<?= htmlspecialchars($return_to, ENT_QUOTES, 'UTF-8') ?>">
                         <button type="submit" class="w-full rounded-xl bg-green-600 py-2 text-xs font-extrabold text-white hover:bg-green-700">

@@ -18,6 +18,10 @@ $cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
+$is_ajax = (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest')
+    || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+
+$success = false;
 if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
     $success = $orderModel->confirmPayment($order_id, (int) $_SESSION['user_id']);
     if ($success) {
@@ -34,6 +38,12 @@ if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
             '/chat/conversation.php?id=' . (int) $order['conversation_id']
         );
     }
+}
+
+if ($is_ajax) {
+    header('Content-Type: application/json');
+    echo json_encode(['ok' => $success]);
+    exit;
 }
 
 if ($return_to !== '' && $return_to[0] === '/' && (!isset($return_to[1]) || ($return_to[1] !== '/' && $return_to[1] !== '\\'))) {

@@ -4,6 +4,8 @@ require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Message.php';
 require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/icons.php';
+require_once __DIR__ . '/../includes/components.php';
 
 $conversation_id = (int) ($_GET['conversation_id'] ?? 0);
 $after_id        = (int) ($_GET['after_id'] ?? 0);

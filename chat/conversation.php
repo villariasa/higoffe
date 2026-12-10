@@ -658,6 +658,34 @@ require_once __DIR__ . '/../includes/header.php';
         refreshOrderPanels();
     });
 
+    // Zero-reload AJAX submit for seller status & payment confirmation buttons
+    document.addEventListener('submit', async function (e) {
+        const form = e.target.closest('.seller-ajax-form');
+        if (!form) return;
+        e.preventDefault();
+        const confirmMsg = form.dataset.confirmAjax;
+        if (confirmMsg && !window.confirm(confirmMsg)) return;
+
+        const btn = form.querySelector('button[type="submit"]');
+        const prevText = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: new FormData(form)
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) throw new Error('Update failed');
+            await poll();
+            await refreshOrderPanels();
+            window.higoffeToast && window.higoffeToast('Order updated', 'success');
+        } catch (err) {
+            window.higoffeToast && window.higoffeToast('Could not update order.', 'error');
+            if (btn) { btn.disabled = false; btn.textContent = prevText; }
+        }
+    });
+
     newMsgPill.addEventListener('click', () => { list.scrollTop = list.scrollHeight; newMsgPill.classList.add('hidden'); });
     list.addEventListener('scroll', () => { if (isNearBottom()) newMsgPill.classList.add('hidden'); });
 

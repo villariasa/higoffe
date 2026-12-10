@@ -1,6 +1,7 @@
 <?php
 // Partial — itemized receipt card rendered inside a chat bubble for order_card messages.
 // Expects $order (from Order::getWithItems()) and $role in scope.
+require_once __DIR__ . '/../includes/icons.php';
 if (empty($order)) {
     return;
 }
