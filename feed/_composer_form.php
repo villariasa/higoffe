@@ -89,12 +89,12 @@ $brew_prompts = [
                     <span class="mt-0.5 text-[10px] text-muted">Max 15s &middot; 25 MB</span>
                     <input type="file" class="sip-video-input hidden" accept="video/mp4,video/webm,video/quicktime">
                 </label>
-                <label class="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface2/60 px-3 py-5 text-center transition hover:border-accent">
+                <button type="button" class="sip-record-btn flex flex-1 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface2/60 px-3 py-5 text-center transition hover:border-accent">
                     <span class="mb-1 text-accent"><?php icon('camera', 'w-6 h-6'); ?></span>
                     <span class="text-xs font-extrabold text-ink">Record 15s Sip</span>
-                    <span class="mt-0.5 text-[10px] text-muted">Use camera</span>
-                    <input type="file" class="sip-camera-input hidden" accept="video/*" capture="environment">
-                </label>
+                    <span class="mt-0.5 text-[10px] text-muted">Auto-stops at 15s</span>
+                </button>
+                <input type="file" class="sip-camera-input hidden" accept="video/*" capture="environment">
             </div>
 
             <div class="sip-preview-box relative hidden overflow-hidden rounded-2xl bg-black">
