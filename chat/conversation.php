@@ -135,7 +135,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Pane 2: Center Chat Stream -->
-    <div class="relative flex h-[100dvh] w-full flex-col bg-cream lg:h-full lg:overflow-hidden lg:rounded-l-2xl lg:border lg:border-line lg:bg-surface xl:rounded-l-none xl:border-l-0">
+    <div class="fixed inset-0 z-30 flex flex-col overflow-hidden bg-cream lg:static lg:z-auto lg:h-full lg:w-full lg:rounded-l-2xl lg:border lg:border-line lg:bg-surface xl:rounded-l-none xl:border-l-0">
         <!-- Chat Top Bar -->
         <header class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface/95 px-2.5 py-2 backdrop-blur">
             <a href="<?= $back ?>" aria-label="Back" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface2">
@@ -192,7 +192,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
 
         <!-- Messages -->
-        <div id="message-list" class="flex-1 overflow-y-auto px-3 py-3"
+        <div id="message-list" class="flex-1 overflow-y-auto overscroll-contain px-3 py-3"
              data-conversation-id="<?= $conversation_id ?>"
              data-after-id="<?= !empty($messages) ? (int) end($messages)['message_id'] : 0 ?>">
             <?php if (empty($messages)): ?>
