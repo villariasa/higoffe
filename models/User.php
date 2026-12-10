@@ -141,4 +141,19 @@ class User {
         $stmt = $this->pdo->query($sql);
         return $stmt->fetchAll();
     }
+
+    public function getThemePref(int $user_id): string {
+        $stmt = $this->pdo->prepare("SELECT theme_pref FROM users WHERE user_id = :user_id");
+        $stmt->execute(["user_id" => $user_id]);
+        $val = (string) ($stmt->fetchColumn() ?: 'system');
+        return in_array($val, ['system', 'light', 'dark'], true) ? $val : 'system';
+    }
+
+    public function setThemePref(int $user_id, string $pref): bool {
+        if (!in_array($pref, ['system', 'light', 'dark'], true)) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("UPDATE users SET theme_pref = :pref WHERE user_id = :user_id");
+        return $stmt->execute(["pref" => $pref, "user_id" => $user_id]);
+    }
 }

@@ -9,15 +9,14 @@ class Post {
         $this->pdo = $pdo;
     }
 
-    // Main social feed — joins author info (user_follows-aware callers can
-    // filter client-side or via $only_cafe_id/$only_author_id), a cafe tag
-    // if the post has one, like count, comment count, and whether the
-    // viewer already liked it. A post is either café-authored (cafe_id
-    // set, authored by the owner) or a personal post (cafe_id NULL).
-    public function getFeed(int $viewer_user_id, ?int $only_cafe_id = null, ?int $only_author_id = null, int $limit = 30) {
-        $sql = "SELECT p.*,
+    /**
+     * Shared SELECT + JOINs for feed queries. Expects :viewer_user_id and
+     * :viewer_saved in execute() params.
+     */
+    private function baseSelect(string $extraCols = ''): string {
+        return "SELECT p.*,
                        u.full_name AS author_name, u.avatar_url AS author_avatar_url,
-                       c.cafe_name, c.logo_url,
+                       c.cafe_name, c.logo_url, c.is_verified AS cafe_verified,
                        tc.cafe_name AS tagged_cafe_name,
                        tp.product_name AS tagged_product_name, tp.image_url AS tagged_product_image,
                        tp.base_price AS tagged_product_price, tp.cafe_id AS tagged_product_cafe_id,
@@ -26,23 +25,32 @@ class Post {
                        EXISTS (
                            SELECT 1 FROM post_likes pl2
                            WHERE pl2.post_id = p.post_id AND pl2.user_id = :viewer_user_id
-                       ) AS liked_by_viewer
+                       ) AS liked_by_viewer,
+                       EXISTS (
+                           SELECT 1 FROM post_saves ps
+                           WHERE ps.post_id = p.post_id AND ps.user_id = :viewer_saved
+                       ) AS saved_by_viewer" . $extraCols . "
                 FROM posts p
                 JOIN users u ON p.author_user_id = u.user_id
                 LEFT JOIN cafes c ON p.cafe_id = c.cafe_id
                 LEFT JOIN cafes tc ON p.tagged_cafe_id = tc.cafe_id
                 LEFT JOIN products tp ON p.product_id = tp.product_id AND tp.is_deleted = FALSE";
-        $params = ["viewer_user_id" => $viewer_user_id];
+    }
+
+    private function excludeClause(array $exclude_ids): string {
+        $cleanEx = array_values(array_unique(array_filter(array_map('intval', $exclude_ids), fn($id) => $id > 0)));
+        return !empty($cleanEx) ? ' AND p.post_id NOT IN (' . implode(',', $cleanEx) . ')' : '';
+    }
+
+    // Main social feed — optionally filtered to one café or one author.
+    public function getFeed(int $viewer_user_id, ?int $only_cafe_id = null, ?int $only_author_id = null, int $limit = 30) {
+        $sql = $this->baseSelect();
+        $params = ["viewer_user_id" => $viewer_user_id, "viewer_saved" => $viewer_user_id];
         $conditions = ["p.is_deleted = FALSE"];
         if ($only_cafe_id !== null) {
-            // A café's page shows posts authored AS the café plus
-            // check-ins tagged at it — including cafe_only posts, since
-            // the café page IS their intended audience.
             $conditions[] = "(p.cafe_id = :cafe_id OR p.tagged_cafe_id = :cafe_id)";
             $params["cafe_id"] = $only_cafe_id;
         } else {
-            // Global feed / profiles: cafe_only posts are hidden from
-            // everyone except their own author.
             $conditions[] = "(p.visibility = 'public' OR p.author_user_id = :viewer_vis)";
             $params["viewer_vis"] = $viewer_user_id;
         }
@@ -57,73 +65,99 @@ class Post {
         return $stmt->fetchAll();
     }
 
-    // Varied discovery feed (Facebook-style): keeps brand-new posts (< 2 hours)
-    // near the top, randomizes the rest, and skips recently seen $exclude_ids
-    // so refreshing the feed surfaces fresh posts instead of repeating.
+    // "For You" discovery feed: keeps brand-new posts (< 2 hours) near the top,
+    // randomizes the rest, and skips recently seen $exclude_ids.
     public function getDiscoveryFeed(int $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
-        $baseSelect = "SELECT p.*,
-                       u.full_name AS author_name, u.avatar_url AS author_avatar_url,
-                       c.cafe_name, c.logo_url,
-                       tc.cafe_name AS tagged_cafe_name,
-                       tp.product_name AS tagged_product_name, tp.image_url AS tagged_product_image,
-                       tp.base_price AS tagged_product_price, tp.cafe_id AS tagged_product_cafe_id,
-                       (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.post_id) AS like_count,
-                       (SELECT COUNT(*) FROM post_comments pc WHERE pc.post_id = p.post_id) AS comment_count,
-                       EXISTS (
-                           SELECT 1 FROM post_likes pl2
-                           WHERE pl2.post_id = p.post_id AND pl2.user_id = :viewer_user_id
-                       ) AS liked_by_viewer
-                FROM posts p
-                JOIN users u ON p.author_user_id = u.user_id
-                LEFT JOIN cafes c ON p.cafe_id = c.cafe_id
-                LEFT JOIN cafes tc ON p.tagged_cafe_id = tc.cafe_id
-                LEFT JOIN products tp ON p.product_id = tp.product_id AND tp.is_deleted = FALSE
+        $base = $this->baseSelect() . "
                 WHERE p.is_deleted = FALSE
                   AND (p.visibility = 'public' OR p.author_user_id = :viewer_vis)";
-
-        $cleanEx = array_values(array_unique(array_filter(array_map('intval', $exclude_ids), fn($id) => $id > 0)));
-        $exClause = '';
-        if (!empty($cleanEx)) {
-            $exClause = ' AND p.post_id NOT IN (' . implode(',', $cleanEx) . ')';
-        }
-
+        $exClause = $this->excludeClause($exclude_ids);
         $order = " ORDER BY (CASE WHEN p.created_at > NOW() - INTERVAL '2 hours' THEN 0 ELSE 1 END) ASC, RANDOM() LIMIT " . max(1, min(60, $limit));
-        $stmt = $this->pdo->prepare($baseSelect . $exClause . $order);
-        $stmt->execute(['viewer_user_id' => $viewer_user_id, 'viewer_vis' => $viewer_user_id]);
+
+        $params = [
+            'viewer_user_id' => $viewer_user_id,
+            'viewer_saved'   => $viewer_user_id,
+            'viewer_vis'     => $viewer_user_id,
+        ];
+        $stmt = $this->pdo->prepare($base . $exClause . $order);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
-        // If the user has cycled through all posts, fall back to a fresh shuffle of all posts
-        if (count($rows) < 5 && !empty($cleanEx)) {
-            $stmt = $this->pdo->prepare($baseSelect . $order);
-            $stmt->execute(['viewer_user_id' => $viewer_user_id, 'viewer_vis' => $viewer_user_id]);
+        if (count($rows) < 5 && $exClause !== '') {
+            $stmt = $this->pdo->prepare($base . $order);
+            $stmt->execute($params);
             $rows = $stmt->fetchAll();
         }
         return $rows;
     }
 
-    // Single post with the same author/café/likes/comments metadata the
-    // feed query returns — used by the permalink page (feed/post.php).
-    public function getByIdWithMeta(int $viewer_user_id, int $post_id) {
-        $sql = "SELECT p.*,
-                       u.full_name AS author_name, u.avatar_url AS author_avatar_url,
-                       c.cafe_name, c.logo_url,
-                       tc.cafe_name AS tagged_cafe_name,
-                       tp.product_name AS tagged_product_name, tp.image_url AS tagged_product_image,
-                       tp.base_price AS tagged_product_price, tp.cafe_id AS tagged_product_cafe_id,
-                       (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.post_id) AS like_count,
-                       (SELECT COUNT(*) FROM post_comments pc WHERE pc.post_id = p.post_id) AS comment_count,
-                       EXISTS (
-                           SELECT 1 FROM post_likes pl2
-                           WHERE pl2.post_id = p.post_id AND pl2.user_id = :viewer_user_id
-                       ) AS liked_by_viewer
-                FROM posts p
-                JOIN users u ON p.author_user_id = u.user_id
-                LEFT JOIN cafes c ON p.cafe_id = c.cafe_id
-                LEFT JOIN cafes tc ON p.tagged_cafe_id = tc.cafe_id
-                LEFT JOIN products tp ON p.product_id = tp.product_id AND tp.is_deleted = FALSE
-                WHERE p.post_id = :post_id AND p.is_deleted = FALSE";
+    // "Following" feed: posts by people or cafés the viewer follows (plus own posts).
+    public function getFollowingFeed(int $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
+        $exClause = $this->excludeClause($exclude_ids);
+        $sql = $this->baseSelect() . "
+                WHERE p.is_deleted = FALSE
+                  AND (p.visibility = 'public' OR p.author_user_id = :viewer_vis)
+                  AND (
+                      p.author_user_id = :viewer_self
+                      OR p.author_user_id IN (SELECT followed_user_id FROM user_follows WHERE follower_user_id = :viewer_uf)
+                      OR p.cafe_id IN (SELECT cafe_id FROM follows WHERE customer_user_id = :viewer_cf)
+                      OR p.tagged_cafe_id IN (SELECT cafe_id FROM follows WHERE customer_user_id = :viewer_tcf)
+                  )" . $exClause . "
+                ORDER BY p.created_at DESC
+                LIMIT " . max(1, min(60, $limit));
+
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(["viewer_user_id" => $viewer_user_id, "post_id" => $post_id]);
+        $stmt->execute([
+            'viewer_user_id' => $viewer_user_id,
+            'viewer_saved'   => $viewer_user_id,
+            'viewer_vis'     => $viewer_user_id,
+            'viewer_self'    => $viewer_user_id,
+            'viewer_uf'      => $viewer_user_id,
+            'viewer_cf'      => $viewer_user_id,
+            'viewer_tcf'     => $viewer_user_id,
+        ]);
+        return $stmt->fetchAll();
+    }
+
+    // "Nearby" feed: posts from or tagged at cafés with coordinates, sorted by distance.
+    public function getNearbyFeed(int $viewer_user_id, float $lat, float $lng, int $limit = 25, array $exclude_ids = []): array {
+        $exClause = $this->excludeClause($exclude_ids);
+        $distExpr = "(6371 * acos(
+            LEAST(1.0, GREATEST(-1.0,
+                cos(radians(:lat1)) * cos(radians(COALESCE(c.latitude, tc.latitude))) *
+                cos(radians(COALESCE(c.longitude, tc.longitude)) - radians(:lng1)) +
+                sin(radians(:lat2)) * sin(radians(COALESCE(c.latitude, tc.latitude)))
+            ))
+        ))";
+        $sql = $this->baseSelect(", {$distExpr} AS distance_km") . "
+                WHERE p.is_deleted = FALSE
+                  AND (p.visibility = 'public' OR p.author_user_id = :viewer_vis)
+                  AND COALESCE(c.latitude, tc.latitude) IS NOT NULL
+                  AND COALESCE(c.longitude, tc.longitude) IS NOT NULL" . $exClause . "
+                ORDER BY distance_km ASC, p.created_at DESC
+                LIMIT " . max(1, min(60, $limit));
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            'viewer_user_id' => $viewer_user_id,
+            'viewer_saved'   => $viewer_user_id,
+            'viewer_vis'     => $viewer_user_id,
+            'lat1'           => $lat,
+            'lng1'           => $lng,
+            'lat2'           => $lat,
+        ]);
+        return $stmt->fetchAll();
+    }
+
+    // Single post with full metadata — used by feed/post.php.
+    public function getByIdWithMeta(int $viewer_user_id, int $post_id) {
+        $sql = $this->baseSelect() . " WHERE p.post_id = :post_id AND p.is_deleted = FALSE";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            "viewer_user_id" => $viewer_user_id,
+            "viewer_saved"   => $viewer_user_id,
+            "post_id"        => $post_id,
+        ]);
         return $stmt->fetch();
     }
 
@@ -134,13 +168,6 @@ class Post {
         return $stmt->fetch();
     }
 
-    // $cafe_id is NULL for a personal post; set it only when the author is
-    // posting as the café they own (feed/create_post.php enforces that).
-    // $product_id optionally tags the drink/menu item the post is about.
-    // $image_urls: 0 or more photos (Facebook/Instagram-style multi-photo
-    // post) — the first is kept on posts.image_url so every existing
-    // single-image render spot works unchanged; any extras go to
-    // post_images for the carousel.
     public function create(int $author_user_id, ?int $cafe_id, string $caption, array $image_urls, ?int $product_id = null, ?int $tagged_cafe_id = null, string $visibility = 'public') {
         $visibility = $visibility === 'cafe_only' ? 'cafe_only' : 'public';
         $post_id = IdGenerator::next($this->pdo, 'posts', 'post_id');
@@ -166,8 +193,6 @@ class Post {
         return $post_id;
     }
 
-    // Soft delete: the row is flagged, not destroyed — likes/comments
-    // stay intact and the post is recoverable straight from the DB.
     public function delete(int $post_id) {
         $sql = "UPDATE posts SET is_deleted = TRUE WHERE post_id = :post_id";
         $stmt = $this->pdo->prepare($sql);

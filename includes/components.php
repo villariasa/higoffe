@@ -35,10 +35,10 @@ function render_search_bar(string $action, string $placeholder, string $value = 
     $lng = isset($_GET['lng']) && is_numeric($_GET['lng']) ? (float) $_GET['lng'] : null;
     ?>
     <form method="get" action="<?= htmlspecialchars($action, ENT_QUOTES, 'UTF-8') ?>" class="relative">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"><?php icon('magnifying-glass', 'w-4 h-4'); ?></span>
+        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><?php icon('magnifying-glass', 'w-4 h-4'); ?></span>
         <input type="text" name="q" value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>"
                placeholder="<?= htmlspecialchars($placeholder, ENT_QUOTES, 'UTF-8') ?>"
-               class="w-full rounded-xl border border-stone-200 bg-white py-2.5 pl-9 pr-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-coffee focus:outline-none">
+               class="w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none">
         <?php if ($lat !== null && $lng !== null): ?>
             <input type="hidden" name="lat" value="<?= htmlspecialchars((string) $lat, ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="lng" value="<?= htmlspecialchars((string) $lng, ENT_QUOTES, 'UTF-8') ?>">
@@ -169,19 +169,19 @@ function render_product_chip(array $post): void {
         return;
     }
     ?>
-    <a href="/menu/view.php?id=<?= (int) $post['product_id'] ?>" class="mt-2 flex items-center gap-2.5 rounded-xl border border-stone-200 bg-cream p-2.5 transition-colors hover:border-accent">
-        <div class="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-stone-200">
+    <a href="/menu/view.php?id=<?= (int) $post['product_id'] ?>" class="mt-2.5 flex items-center gap-3 rounded-xl border border-line bg-surface2 p-2.5 transition-colors hover:border-accent">
+        <div class="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface">
             <?php if (!empty($post['tagged_product_image'])): ?>
                 <img src="<?= htmlspecialchars($post['tagged_product_image'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
             <?php else: ?>
-                <div class="flex h-full w-full items-center justify-center text-stone-400"><?php icon('beaker', 'w-5 h-5'); ?></div>
+                <div class="flex h-full w-full items-center justify-center text-muted"><?php icon('beaker', 'w-5 h-5'); ?></div>
             <?php endif; ?>
         </div>
         <div class="min-w-0 flex-1">
-            <p class="truncate text-[13px] font-bold text-stone-900"><?= htmlspecialchars($post['tagged_product_name'], ENT_QUOTES, 'UTF-8') ?></p>
-            <p class="text-[11px] font-black text-coffee">&#8369;<?= number_format((float) $post['tagged_product_price'], 2) ?></p>
+            <p class="truncate text-[13px] font-bold text-ink"><?= htmlspecialchars($post['tagged_product_name'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="text-[11px] font-bold text-muted">&#8369;<?= number_format((float) $post['tagged_product_price'], 2) ?></p>
         </div>
-        <span class="shrink-0 text-[11px] font-bold text-accent">View item &rarr;</span>
+        <span class="shrink-0 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white">View item</span>
     </a>
     <?php
 }
@@ -229,11 +229,11 @@ function render_post_media(array $post, array $images): void {
 // Empty state — $icon_name is a Heroicon name from includes/icons.php.
 function render_empty_state(string $icon_name, string $title, string $hint = ''): void {
     ?>
-    <div class="flex flex-col items-center px-6 py-10 text-center">
-        <span class="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100 text-stone-400"><?php icon($icon_name, 'w-7 h-7'); ?></span>
-        <p class="mt-3 text-sm font-semibold text-stone-700"><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></p>
+    <div class="flex flex-col items-center rounded-2xl border border-line bg-surface px-6 py-10 text-center">
+        <span class="flex h-14 w-14 items-center justify-center rounded-full bg-surface2 text-muted"><?php icon($icon_name, 'w-7 h-7'); ?></span>
+        <p class="mt-3 text-sm font-semibold text-ink"><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></p>
         <?php if ($hint !== ''): ?>
-            <p class="mt-1 max-w-xs text-xs text-stone-400"><?= htmlspecialchars($hint, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="mt-1 max-w-xs text-xs text-muted"><?= htmlspecialchars($hint, ENT_QUOTES, 'UTF-8') ?></p>
         <?php endif; ?>
     </div>
     <?php

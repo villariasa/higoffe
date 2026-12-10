@@ -218,4 +218,40 @@ class Conversation {
         $typing = $row['typing_at'] !== null && strtotime($row['typing_at']) > time() - 4;
         return ["other_typing" => $typing, "other_read_id" => (int) $row['read_id']];
     }
+
+    /**
+     * Count conversations with at least one unread message for the given user.
+     */
+    public function countUnread(int $user_id, string $role): int {
+        if ($role === 'seller') {
+            $sql = "SELECT COUNT(DISTINCT cv.conversation_id)
+                    FROM conversations cv
+                    LEFT JOIN cafes c ON cv.cafe_id = c.cafe_id
+                    JOIN messages m ON m.conversation_id = cv.conversation_id
+                    WHERE ((cv.conversation_type = 'cafe' AND c.owner_user_id = :uid1 AND m.message_id > cv.seller_last_read_id)
+                        OR (cv.conversation_type = 'peer' AND (
+                            (cv.customer_user_id = :uid2 AND m.message_id > cv.customer_last_read_id)
+                            OR (cv.peer_user_id = :uid3 AND m.message_id > cv.seller_last_read_id)
+                        )))
+                      AND m.sender_user_id != :uid4
+                      AND m.is_deleted = FALSE";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([':uid1' => $user_id, ':uid2' => $user_id, ':uid3' => $user_id, ':uid4' => $user_id]);
+            return (int) $stmt->fetchColumn();
+        }
+
+        $sql = "SELECT COUNT(DISTINCT cv.conversation_id)
+                FROM conversations cv
+                JOIN messages m ON m.conversation_id = cv.conversation_id
+                WHERE ((cv.conversation_type = 'cafe' AND cv.customer_user_id = :uid1 AND m.message_id > cv.customer_last_read_id)
+                    OR (cv.conversation_type = 'peer' AND (
+                        (cv.customer_user_id = :uid2 AND m.message_id > cv.customer_last_read_id)
+                        OR (cv.peer_user_id = :uid3 AND m.message_id > cv.seller_last_read_id)
+                    )))
+                  AND m.sender_user_id != :uid4
+                  AND m.is_deleted = FALSE";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([':uid1' => $user_id, ':uid2' => $user_id, ':uid3' => $user_id, ':uid4' => $user_id]);
+        return (int) $stmt->fetchColumn();
+    }
 }
