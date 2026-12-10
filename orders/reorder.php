@@ -2,6 +2,7 @@
 // Reorder: copies items from a completed/cancelled order into a new DB draft
 // for the same café, then redirects to create_order_card.php.
 require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../config/IdGenerator.php';
 require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../models/OrderItem.php';
 require_once __DIR__ . '/../models/Conversation.php';
@@ -52,13 +53,14 @@ $convModel       = new Conversation($pdo);
 $conversation_id = $convModel->startOrReuse($user_id, (int) $order['cafe_id']);
 
 // Save draft to DB (upsert)
+$draft_id = IdGenerator::next($pdo, 'order_drafts', 'draft_id');
 $st = $pdo->prepare(
-    'INSERT INTO order_drafts (conversation_id, customer_user_id, items, updated_at)
-     VALUES (:c, :u, :i, NOW())
+    'INSERT INTO order_drafts (draft_id, conversation_id, customer_user_id, items, updated_at)
+     VALUES (:d, :c, :u, :i, NOW())
      ON CONFLICT (conversation_id, customer_user_id)
      DO UPDATE SET items = EXCLUDED.items, updated_at = NOW()'
 );
-$st->execute([':c' => $conversation_id, ':u' => $user_id, ':i' => json_encode($draft)]);
+$st->execute([':d' => $draft_id, ':c' => $conversation_id, ':u' => $user_id, ':i' => json_encode($draft)]);
 
 header('Location: /orders/create_order_card.php?conversation_id=' . $conversation_id);
 exit;
