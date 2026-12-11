@@ -7,26 +7,27 @@ require_once __DIR__ . '/../includes/components.php';
 if ($m['message_type'] === 'system') {
     $prev_sender_id = null;
     $sysBody = (string) ($m['body'] ?? '');
-    if (stripos($sysBody, 'New inquiry') === 0) {
+    $sysBodyClean = trim((string) preg_replace('/^(?:[\x{2600}-\x{27BF}\x{1F300}-\x{1FAFF}]\x{FE0F}?\s*)+/u', '', $sysBody));
+    if (stripos($sysBodyClean, 'New inquiry') === 0) {
         ?>
         <div class="my-4 flex items-center gap-3" data-message-id="<?= (int) $m['message_id'] ?>">
             <div class="h-px flex-1 bg-line"></div>
-            <span class="rounded-full border border-line bg-surface px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted"><?= htmlspecialchars($sysBody, ENT_QUOTES, 'UTF-8') ?></span>
+            <span class="rounded-full border border-line bg-surface px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted"><?= htmlspecialchars($sysBodyClean, ENT_QUOTES, 'UTF-8') ?></span>
             <div class="h-px flex-1 bg-line"></div>
         </div>
         <?php
     } else {
         $sysIcon = 'sparkles';
-        if (stripos($sysBody, 'confirmed') !== false || stripos($sysBody, 'Bayad na') !== false || stripos($sysBody, 'completed') !== false) {
+        if (stripos($sysBodyClean, 'confirmed') !== false || stripos($sysBodyClean, 'Bayad na') !== false || stripos($sysBodyClean, 'completed') !== false || stripos($sysBodyClean, 'ready') !== false || stripos($sysBodyClean, 'delivery') !== false) {
             $sysIcon = 'check-circle';
-        } elseif (stripos($sysBody, 'cancelled') !== false) {
+        } elseif (stripos($sysBodyClean, 'cancelled') !== false) {
             $sysIcon = 'x-circle';
         }
         ?>
         <div class="my-2 flex justify-center" data-message-id="<?= (int) $m['message_id'] ?>">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1 text-[11px] font-semibold text-muted">
                 <?php icon($sysIcon, 'w-3.5 h-3.5 text-accent shrink-0'); ?>
-                <span><?= htmlspecialchars($sysBody, ENT_QUOTES, 'UTF-8') ?></span>
+                <span><?= htmlspecialchars($sysBodyClean, ENT_QUOTES, 'UTF-8') ?></span>
             </span>
         </div>
         <?php
@@ -135,13 +136,13 @@ $is_order_card = ($m['message_type'] === 'order_card' && !empty($m['order_id']))
 
             <?php if (!$is_deleted): ?>
                 <div class="msg-actions flex items-center gap-0.5 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition">
-                    <button type="button" class="msg-react-trigger rounded-full p-1 text-xs text-muted hover:bg-surface2 hover:text-ink" title="React" data-message-id="<?= $mid ?>">😊</button>
-                    <button type="button" class="msg-reply-btn rounded-full p-1 text-xs text-muted hover:bg-surface2 hover:text-ink" title="Reply" data-message-id="<?= $mid ?>">↩</button>
+                    <button type="button" class="msg-react-trigger rounded-full p-1 text-muted hover:bg-surface2 hover:text-ink" title="React" data-message-id="<?= $mid ?>"><?php icon('face-smile', 'w-4 h-4'); ?></button>
+                    <button type="button" class="msg-reply-btn rounded-full p-1 text-muted hover:bg-surface2 hover:text-ink" title="Reply" data-message-id="<?= $mid ?>"><?php icon('arrow-uturn-left', 'w-4 h-4'); ?></button>
                     <?php if (!empty($m['body']) && !$is_order_card): ?>
-                        <button type="button" class="msg-copy-btn hidden sm:inline-flex rounded-full p-1 text-[11px] text-muted hover:bg-surface2 hover:text-ink" title="Copy" data-message-id="<?= $mid ?>">⧉</button>
+                        <button type="button" class="msg-copy-btn hidden sm:inline-flex rounded-full p-1 text-muted hover:bg-surface2 hover:text-ink" title="Copy" data-message-id="<?= $mid ?>"><?php icon('clipboard', 'w-4 h-4'); ?></button>
                     <?php endif; ?>
                     <?php if ($is_mine && !$is_order_card): ?>
-                        <button type="button" class="msg-delete-btn rounded-full p-1 text-[11px] text-muted hover:bg-red-500/10 hover:text-red-500" title="Delete" data-message-id="<?= $mid ?>">🗑</button>
+                        <button type="button" class="msg-delete-btn rounded-full p-1 text-muted hover:bg-red-500/10 hover:text-red-500" title="Delete" data-message-id="<?= $mid ?>"><?php icon('trash', 'w-4 h-4'); ?></button>
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
