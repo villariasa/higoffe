@@ -112,9 +112,10 @@ require_once __DIR__ . '/../includes/header.php';
             <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-9 w-auto">
         </a>
 
-        <a href="/auth/register_seller.php" class="rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-coffee shadow-sm hover:border-accent hover:text-accent">
+        <button type="button" data-auth-flip="signup" data-auth-role="seller"
+                class="rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-coffee shadow-sm hover:border-accent hover:text-accent">
             For Cafés
-        </a>
+        </button>
     </header>
 
     <!-- Main Hero + Showcase Collage + Login Card -->
@@ -130,14 +131,14 @@ require_once __DIR__ . '/../includes/header.php';
                 A modern café community where you can explore local brews, share coffee moments, and order directly.
             </p>
             <div class="flex flex-wrap items-center gap-3">
-                <a id="hero-join-btn" href="/auth/register_customer.php"
-                   class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
+                <button type="button" id="hero-join-btn" data-auth-flip="signup" data-auth-role="customer"
+                        class="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
                     Join Higoffe <span>&rarr;</span>
-                </a>
-                <a id="hero-cafe-btn" href="/auth/register_seller.php"
-                   class="inline-flex items-center rounded-full border border-stone-300 bg-white px-5 py-3 text-xs font-bold text-stone-700 hover:border-coffee hover:text-coffee">
+                </button>
+                <button type="button" id="hero-cafe-btn" data-auth-flip="signup" data-auth-role="seller"
+                        class="inline-flex items-center rounded-full border border-stone-300 bg-white px-5 py-3 text-xs font-bold text-stone-700 hover:border-coffee hover:text-coffee transition">
                     Register your café
-                </a>
+                </button>
             </div>
             <div class="flex items-center gap-3 pt-1">
                 <div class="flex -space-x-2">
@@ -218,63 +219,104 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <!-- Right Login Card -->
-        <div id="login-card" class="order-1 lg:order-3 lg:col-span-4">
-            <div class="mx-auto w-full max-w-md rounded-3xl border border-stone-200/80 bg-white p-6 shadow-xl sm:p-8">
-                <div class="mb-6 text-center">
+        <!-- Right Auth Flip Card (Log in <-> Sign up) -->
+        <div id="login-card" class="order-1 lg:order-3 lg:col-span-4" style="perspective:1200px;">
+            <div id="auth-flip-shell" class="mx-auto w-full max-w-md rounded-3xl border border-stone-200/80 bg-white p-6 shadow-xl sm:p-8" style="transition:transform 260ms ease,opacity 200ms ease;">
+                <div class="mb-5 text-center">
                     <img src="/assets/images/logo-nav.png" alt="Higoffe" class="mx-auto h-10 w-auto">
                     <p id="login-greeting" class="mt-2.5 text-xs font-medium text-stone-500">Welcome back! Please log in to continue.</p>
                 </div>
 
-                <form method="post" class="space-y-3.5">
-                    <div>
-                        <label for="login-email" class="sr-only">Email</label>
-                        <div class="relative">
-                            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-stone-400">
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
-                            </span>
-                            <input type="email" id="login-email" name="email" required
-                                   placeholder="Email address"
-                                   value="<?= htmlspecialchars($submitted_email, ENT_QUOTES, 'UTF-8') ?>"
-                                   class="w-full rounded-full border border-stone-200 bg-cream/60 py-2.5 pl-10 pr-4 text-sm text-stone-900 placeholder:text-stone-400 focus:border-coffee focus:bg-white focus:outline-none">
+                <!-- Face 1: Log in -->
+                <div id="auth-face-login">
+                    <form method="post" class="space-y-3.5">
+                        <div>
+                            <label for="login-email" class="sr-only">Email</label>
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-stone-400">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+                                </span>
+                                <input type="email" id="login-email" name="email" required
+                                       placeholder="Email address"
+                                       value="<?= htmlspecialchars($submitted_email, ENT_QUOTES, 'UTF-8') ?>"
+                                       class="w-full rounded-full border border-stone-200 bg-cream/60 py-2.5 pl-10 pr-4 text-sm text-stone-900 placeholder:text-stone-400 focus:border-coffee focus:bg-white focus:outline-none">
+                            </div>
                         </div>
+
+                        <?php render_password_field('password', 'Password'); ?>
+
+                        <button type="submit"
+                                class="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
+                            Log in <span>&rarr;</span>
+                        </button>
+                    </form>
+
+                    <div class="mt-3 text-center">
+                        <a href="/auth/resend_verification.php" class="text-xs font-semibold text-coffee hover:underline">Resend verification email</a>
                     </div>
 
-                    <?php render_password_field('password', 'Password'); ?>
+                    <!-- Divider -->
+                    <div class="my-4 flex items-center gap-3">
+                        <div class="h-px flex-1 bg-stone-200"></div>
+                        <span class="text-[11px] font-semibold text-stone-400">or</span>
+                        <div class="h-px flex-1 bg-stone-200"></div>
+                    </div>
 
-                    <button type="submit"
-                            class="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
-                        Log in <span>&rarr;</span>
-                    </button>
-                </form>
+                    <!-- Continue with Google -->
+                    <a href="/auth/google_login.php"
+                       class="flex w-full items-center justify-center gap-2.5 rounded-full border border-stone-300 bg-white py-2.5 text-sm font-bold text-stone-700 shadow-sm hover:bg-cream active:scale-[0.99] transition">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z"/>
+                            <path fill="#34A853" d="M3.7 7.6l3.2 2.3C7.7 7.8 9.7 6.3 12 6.3c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 8.3 2.6 5.1 4.7 3.7 7.6z"/>
+                            <path fill="#FBBC05" d="M12 21.4c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.9-1.7-5.7-4.1l-3.2 2.5c1.4 3.1 4.6 5.3 8.9 5.3z"/>
+                            <path fill="#4285F4" d="M21 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.2-1 2.2-2 2.9l2.9 2.4c1.7-1.6 2.7-4 2.7-7.6z"/>
+                        </svg>
+                        <span>Continue with Google</span>
+                    </a>
 
-                <div class="mt-3 text-center">
-                    <a href="/auth/resend_verification.php" class="text-xs font-semibold text-coffee hover:underline">Resend verification email</a>
+                    <p class="mt-5 text-center text-xs text-stone-500">
+                        Don't have an account?
+                        <button type="button" data-auth-flip="signup" data-auth-role="customer" class="font-bold text-accent hover:underline">Create one</button>
+                    </p>
                 </div>
 
-                <!-- Divider -->
-                <div class="my-4 flex items-center gap-3">
-                    <div class="h-px flex-1 bg-stone-200"></div>
-                    <span class="text-[11px] font-semibold text-stone-400">or</span>
-                    <div class="h-px flex-1 bg-stone-200"></div>
+                <!-- Face 2: Sign up (Customer / Café Owner toggle) -->
+                <div id="auth-face-signup" class="hidden">
+                    <div class="mb-4 flex rounded-full border border-stone-200 bg-cream/70 p-1">
+                        <button type="button" data-auth-role="customer" class="auth-role-btn flex-1 rounded-full bg-accent py-1.5 text-xs font-bold text-white transition">Coffee Lover</button>
+                        <button type="button" data-auth-role="seller" class="auth-role-btn flex-1 rounded-full py-1.5 text-xs font-bold text-stone-600 transition hover:text-stone-900">Café Owner</button>
+                    </div>
+
+                    <form id="auth-signup-form" method="post" action="/auth/register_customer.php" class="space-y-3">
+                        <div>
+                            <label class="sr-only">Full name</label>
+                            <input type="text" name="full_name" required placeholder="Your full name"
+                                   class="w-full rounded-full border border-stone-200 bg-cream/60 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-coffee focus:bg-white focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="sr-only">Email</label>
+                            <input type="email" name="email" required placeholder="Email address"
+                                   class="w-full rounded-full border border-stone-200 bg-cream/60 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-coffee focus:bg-white focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="sr-only">Phone (optional)</label>
+                            <input type="text" name="phone" placeholder="Phone (optional)"
+                                   class="w-full rounded-full border border-stone-200 bg-cream/60 px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-coffee focus:bg-white focus:outline-none">
+                        </div>
+
+                        <?php render_password_field('password', 'Password'); ?>
+
+                        <button type="submit" id="auth-signup-submit"
+                                class="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-3 text-sm font-bold text-white shadow-md hover:opacity-95 active:scale-[0.99] transition">
+                            Create account <span>&rarr;</span>
+                        </button>
+                    </form>
+
+                    <p class="mt-4 text-center text-xs text-stone-500">
+                        Already have an account?
+                        <button type="button" data-auth-flip="login" class="font-bold text-accent hover:underline">Log in</button>
+                    </p>
                 </div>
-
-                <!-- Continue with Google -->
-                <a href="/auth/google_login.php"
-                   class="flex w-full items-center justify-center gap-2.5 rounded-full border border-stone-300 bg-white py-2.5 text-sm font-bold text-stone-700 shadow-sm hover:bg-cream active:scale-[0.99] transition">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-                        <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z"/>
-                        <path fill="#34A853" d="M3.7 7.6l3.2 2.3C7.7 7.8 9.7 6.3 12 6.3c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 8.3 2.6 5.1 4.7 3.7 7.6z"/>
-                        <path fill="#FBBC05" d="M12 21.4c2.5 0 4.7-.8 6.3-2.3l-2.9-2.4c-.8.6-1.9 1-3.4 1-2.6 0-4.9-1.7-5.7-4.1l-3.2 2.5c1.4 3.1 4.6 5.3 8.9 5.3z"/>
-                        <path fill="#4285F4" d="M21 12.2c0-.6-.1-1.1-.2-1.6H12v3.9h5.4c-.3 1.2-1 2.2-2 2.9l2.9 2.4c1.7-1.6 2.7-4 2.7-7.6z"/>
-                    </svg>
-                    <span>Continue with Google</span>
-                </a>
-
-                <p class="mt-5 text-center text-xs text-stone-500">
-                    Don't have an account?
-                    <a href="/auth/register_customer.php" class="font-bold text-accent hover:underline">Create one</a>
-                </p>
             </div>
         </div>
     </main>
@@ -413,6 +455,60 @@ require_once __DIR__ . '/../includes/header.php';
             applyLang(langSelect.value);
         });
     }
+
+    // Flip-card toggle between Log in and Sign up (Customer / Café Owner)
+    const shell      = document.getElementById('auth-flip-shell');
+    const faceLogin  = document.getElementById('auth-face-login');
+    const faceSignup = document.getElementById('auth-face-signup');
+    const signupForm = document.getElementById('auth-signup-form');
+    const signupSub  = document.getElementById('auth-signup-submit');
+    const greeting   = document.getElementById('login-greeting');
+
+    function setRole(role) {
+        const isSeller = role === 'seller';
+        if (signupForm) signupForm.action = isSeller ? '/auth/register_seller.php' : '/auth/register_customer.php';
+        if (signupSub) signupSub.innerHTML = isSeller ? 'Register café <span>&rarr;</span>' : 'Create account <span>&rarr;</span>';
+        if (greeting && !faceSignup.classList.contains('hidden')) {
+            greeting.textContent = isSeller ? 'Register your café on Higoffe.' : 'Join Higoffe in seconds.';
+        }
+        document.querySelectorAll('.auth-role-btn').forEach(function (btn) {
+            const on = btn.dataset.authRole === (isSeller ? 'seller' : 'customer');
+            btn.className = 'auth-role-btn flex-1 rounded-full py-1.5 text-xs font-bold transition ' +
+                (on ? 'bg-accent text-white' : 'text-stone-600 hover:text-stone-900');
+        });
+    }
+
+    function flipTo(face, role) {
+        if (!shell || !faceLogin || !faceSignup) return;
+        const toSignup = face === 'signup';
+        shell.style.transform = 'rotateY(90deg) scale(0.97)';
+        shell.style.opacity = '0.35';
+        setTimeout(function () {
+            faceLogin.classList.toggle('hidden', toSignup);
+            faceSignup.classList.toggle('hidden', !toSignup);
+            if (toSignup) {
+                setRole(role || 'customer');
+            } else {
+                applyLang(langSelect ? langSelect.value : 'en');
+            }
+            shell.style.transform = 'rotateY(0deg) scale(1)';
+            shell.style.opacity = '1';
+            document.getElementById('login-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 160);
+    }
+
+    document.addEventListener('click', function (e) {
+        const flipBtn = e.target.closest('[data-auth-flip]');
+        if (flipBtn) {
+            e.preventDefault();
+            flipTo(flipBtn.dataset.authFlip, flipBtn.dataset.authRole);
+            return;
+        }
+        const roleBtn = e.target.closest('.auth-role-btn');
+        if (roleBtn) {
+            setRole(roleBtn.dataset.authRole);
+        }
+    });
 
     const INFO = {
         privacy: {
