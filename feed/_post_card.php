@@ -72,12 +72,22 @@ $is_saved     = !empty($post['saved_by_viewer']);
         </div>
     </div>
 
-    <!-- Daily Brew Tag -->
-    <?php if (!empty($post['brew_tag'])): ?>
-        <div class="mt-2">
-            <span class="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-accent">
-                <?php icon('sparkles', 'w-3 h-3'); ?> <?= htmlspecialchars($post['brew_tag'], ENT_QUOTES, 'UTF-8') ?>
-            </span>
+    <!-- Daily Brew & Sip Tags (outside media) -->
+    <?php $is_sip_post = ($post['post_type'] ?? 'moment') === 'sip' && !empty($post['video_url']); ?>
+    <?php if (!empty($post['brew_tag']) || $is_sip_post): ?>
+        <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            <?php if (!empty($post['brew_tag'])): ?>
+                <span class="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-[11px] font-bold text-accent">
+                    <?php icon('sparkles', 'w-3 h-3'); ?> <?= htmlspecialchars($post['brew_tag'], ENT_QUOTES, 'UTF-8') ?>
+                </span>
+            <?php endif; ?>
+            <?php if ($is_sip_post): ?>
+                <?php $sip_dur = !empty($post['video_duration']) ? ' · ' . (int) $post['video_duration'] . 's' : ''; ?>
+                <span class="inline-flex items-center gap-1 rounded-full bg-surface2 px-2.5 py-0.5 text-[11px] font-bold text-muted">
+                    <?php icon('video-camera', 'w-3 h-3'); ?>
+                    <span>Sip<?= htmlspecialchars($sip_dur, ENT_QUOTES, 'UTF-8') ?></span>
+                </span>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 

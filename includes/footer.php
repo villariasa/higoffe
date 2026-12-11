@@ -127,6 +127,34 @@
     document.addEventListener('DOMContentLoaded', scheduleSync);
     document.addEventListener('turbo:load', scheduleSync);
 
+    document.addEventListener('click', function (e) {
+        const muteBtn = e.target.closest('.sip-mute-btn');
+        if (muteBtn) {
+            const wrap = muteBtn.closest('.sip-media-wrap');
+            const video = wrap ? wrap.querySelector('.sip-video') : null;
+            if (!video) return;
+            video.muted = !video.muted;
+            const mutedIcon = muteBtn.querySelector('.sip-icon-muted');
+            const unmutedIcon = muteBtn.querySelector('.sip-icon-unmuted');
+            if (mutedIcon) mutedIcon.classList.toggle('hidden', !video.muted);
+            if (unmutedIcon) unmutedIcon.classList.toggle('hidden', video.muted);
+            if (video.paused) {
+                const p = video.play();
+                if (p && typeof p.catch === 'function') p.catch(function () {});
+            }
+            return;
+        }
+        const video = e.target.closest('.sip-video');
+        if (video) {
+            if (video.paused) {
+                const p = video.play();
+                if (p && typeof p.catch === 'function') p.catch(function () {});
+            } else {
+                video.pause();
+            }
+        }
+    });
+
     if ('MutationObserver' in window) {
         new MutationObserver(scheduleSync).observe(document.documentElement, {
             childList: true,
