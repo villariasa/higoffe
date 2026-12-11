@@ -243,7 +243,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 </head>
 <body class="bg-cream text-ink antialiased"<?= !empty($wants_location) ? ' data-wants-location="1"' : '' ?>>
 
-<div id="app-shell-grid" class="relative mx-auto min-h-screen w-full bg-cream <?= ($is_admin || $is_app_user) ? 'max-w-none lg:grid lg:grid-cols-[248px_minmax(0,1fr)]' : ($full_width ? 'max-w-none shadow-none' : 'max-w-md shadow-xl') ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
+<div id="app-shell-grid" class="relative mx-auto min-h-screen w-full bg-cream <?= ($is_admin || $is_app_user) ? 'max-w-none lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out' : ($full_width ? 'max-w-none shadow-none' : 'max-w-md shadow-xl') ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
 
 <?php if ($is_admin): ?>
     <!-- Admin sidebar (desktop) -->
@@ -306,7 +306,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 
 <?php if ($is_app_user): ?>
     <!-- Desktop Left Sidebar (minimal social layout, collapsible) -->
-    <aside id="desktop-sidebar" class="sticky top-0 hidden h-screen flex-col border-r border-line bg-surface px-3.5 py-5 lg:flex">
+    <aside id="desktop-sidebar" class="sticky top-0 hidden h-screen w-[248px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-3.5 py-5 transition-all duration-300 ease-out lg:flex">
         <div class="flex items-center justify-between px-2">
             <a href="/index.php" class="flex items-center">
                 <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-7 w-auto dark:hidden">
@@ -393,7 +393,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 
     <!-- Desktop floating Show Sidebar button (visible when sidebar is hidden) -->
     <button type="button" id="sidebar-show-btn" title="Show sidebar" aria-label="Show sidebar"
-            class="fixed left-4 top-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md transition hover:border-accent hover:text-accent">
+            class="fixed left-4 top-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink opacity-0 scale-90 pointer-events-none shadow-md transition-all duration-200 ease-out hover:border-accent hover:text-accent lg:flex">
         <?php icon('chevron-right', 'w-4 h-4'); ?>
     </button>
 
@@ -418,10 +418,23 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
             if (!shell || !aside || !showBtn) return;
             var hidden = false;
             try { hidden = localStorage.getItem(key) === '1'; } catch (e) {}
-            aside.classList.toggle('lg:flex', !hidden);
+
+            aside.classList.toggle('lg:w-0', hidden);
+            aside.classList.toggle('lg:px-0', hidden);
+            aside.classList.toggle('lg:opacity-0', hidden);
+            aside.classList.toggle('lg:border-r-0', hidden);
+            aside.classList.toggle('lg:pointer-events-none', hidden);
+            aside.classList.toggle('w-[248px]', !hidden);
+
             shell.classList.toggle('lg:grid-cols-[248px_minmax(0,1fr)]', !hidden);
-            shell.classList.toggle('lg:grid-cols-[minmax(0,1fr)]', hidden);
-            showBtn.classList.toggle('lg:flex', hidden);
+            shell.classList.toggle('lg:grid-cols-[0px_minmax(0,1fr)]', hidden);
+
+            showBtn.classList.toggle('opacity-100', hidden);
+            showBtn.classList.toggle('scale-100', hidden);
+            showBtn.classList.toggle('pointer-events-auto', hidden);
+            showBtn.classList.toggle('opacity-0', !hidden);
+            showBtn.classList.toggle('scale-90', !hidden);
+            showBtn.classList.toggle('pointer-events-none', !hidden);
         }
         document.addEventListener('click', function (e) {
             if (e.target.closest('#sidebar-hide-btn')) {

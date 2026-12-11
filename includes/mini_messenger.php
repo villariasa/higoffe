@@ -18,7 +18,7 @@ $mini_unread = $unread_messages ?? 0;
     </button>
 
     <!-- Expanded Panel -->
-    <div id="mini-messenger-panel" class="hidden h-[460px] w-[350px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+    <div id="mini-messenger-panel" class="hidden h-[460px] w-[350px] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-line bg-surface opacity-0 translate-y-3 scale-95 shadow-2xl transition-all duration-200 ease-out">
         <div class="flex items-center justify-between border-b border-line px-4 py-3">
             <span class="text-sm font-extrabold text-ink">Messages</span>
             <div class="flex items-center gap-1">

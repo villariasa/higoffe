@@ -42,7 +42,7 @@
     function buildPanel() {
         panel = document.createElement('div');
         panel.id = 'higoffe-notif-panel';
-        panel.className = 'fixed right-3 top-16 z-[105] hidden w-[92vw] max-w-sm overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl lg:right-8';
+        panel.className = 'fixed right-3 top-16 z-[105] hidden w-[92vw] max-w-sm origin-top-right overflow-hidden rounded-2xl border border-line bg-surface text-ink opacity-0 -translate-y-2 scale-95 shadow-2xl transition-all duration-200 ease-out lg:right-5';
         panel.innerHTML =
             '<div class="flex items-center justify-between border-b border-stone-100 px-4 py-3">' +
             '  <p class="text-sm font-bold text-stone-900">Notifications</p>' +
@@ -82,9 +82,13 @@
     function open() {
         if (!panel) buildPanel();
         panel.classList.remove('hidden');
+        requestAnimationFrame(function () {
+            panel.classList.remove('opacity-0', '-translate-y-2', 'scale-95');
+            panel.classList.add('opacity-100', 'translate-y-0', 'scale-100');
+        });
         document.querySelectorAll('[data-tour="notif-bell"] span.absolute').forEach(function (badge) { badge.remove(); });
         if (!loaded) {
-            panel.querySelector('#higoffe-notif-list').innerHTML = '<p class="px-4 py-6 text-center text-xs text-stone-400">Loading…</p>';
+            panel.querySelector('#higoffe-notif-list').innerHTML = '<p class="px-4 py-6 text-center text-xs text-muted">Loading…</p>';
             fetch('/notifications_feed.php')
                 .then(function (r) { return r.json(); })
                 .then(function (data) { loaded = true; renderList(data.notifications || []); })
@@ -93,7 +97,14 @@
     }
 
     function close() {
-        if (panel) panel.classList.add('hidden');
+        if (!panel || panel.classList.contains('hidden')) return;
+        panel.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
+        panel.classList.add('opacity-0', '-translate-y-2', 'scale-95');
+        setTimeout(function () {
+            if (panel && panel.classList.contains('opacity-0')) {
+                panel.classList.add('hidden');
+            }
+        }, 190);
     }
 
     function wire() {

@@ -10,6 +10,10 @@
         pill.classList.add('hidden');
         panel.classList.remove('hidden');
         panel.classList.add('flex');
+        requestAnimationFrame(function () {
+            panel.classList.remove('opacity-0', 'translate-y-3', 'scale-95');
+            panel.classList.add('opacity-100', 'translate-y-0', 'scale-100');
+        });
 
         if (!loaded) {
             fetch('/chat/list_fragment.php', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
@@ -34,9 +38,13 @@
         const pill = document.getElementById('mini-messenger-pill');
         const panel = document.getElementById('mini-messenger-panel');
         if (!pill || !panel) return;
-        panel.classList.add('hidden');
-        panel.classList.remove('flex');
-        pill.classList.remove('hidden');
+        panel.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
+        panel.classList.add('opacity-0', 'translate-y-3', 'scale-95');
+        setTimeout(function () {
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+            pill.classList.remove('hidden');
+        }, 190);
     }
 
     document.addEventListener('click', function (e) {
