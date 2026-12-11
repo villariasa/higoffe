@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../config/Uploads.php';
 require_once __DIR__ . '/../models/Cafe.php';
 require_once __DIR__ . '/../models/Product.php';
 require_once __DIR__ . '/../models/Post.php';
 require_once __DIR__ . '/../models/PostImage.php';
+require_once __DIR__ . '/../models/PostComment.php';
 require_once __DIR__ . '/../models/Follow.php';
 require_once __DIR__ . '/../models/CafeReview.php';
 require_once __DIR__ . '/../models/Notification.php';
@@ -62,8 +64,16 @@ $productModel = new Product($pdo);
 $products = $productModel->getAvailableByCafe($cafe_id, (int) $_SESSION['user_id']);
 
 $postModel = new Post($pdo);
-$posts = $postModel->getFeed((int) $_SESSION['user_id'], $cafe_id);
-$images_by_post = (new PostImage($pdo))->getForPosts(array_column($posts, 'post_id'));
+$posts = $postModel->getFeed((int) $_SESSION['user_id'], $cafe_id, null, 50);
+$post_ids = array_column($posts, 'post_id');
+$images_by_post   = (new PostImage($pdo))->getForPosts($post_ids);
+$comments_by_post = (new PostComment($pdo))->getForPosts($post_ids);
+
+$sip_posts = array_values(array_filter($posts, fn($p) => ($p['post_type'] ?? 'moment') === 'sip'));
+
+$follower_stmt = $pdo->prepare("SELECT COUNT(*) FROM follows WHERE cafe_id = :cafe_id");
+$follower_stmt->execute(['cafe_id' => $cafe_id]);
+$follower_count = (int) $follower_stmt->fetchColumn();
 
 $is_following = false;
 if ($is_customer) {
@@ -71,8 +81,10 @@ if ($is_customer) {
     $is_following = $followModel->isFollowing((int) $_SESSION['user_id'], $cafe_id);
 }
 
-$lat = isset($_GET['lat']) && is_numeric($_GET['lat']) ? (float) $_GET['lat'] : null;
-$lng = isset($_GET['lng']) && is_numeric($_GET['lng']) ? (float) $_GET['lng'] : null;
+$raw_lat = $_GET['lat'] ?? $_COOKIE['higoffe_lat'] ?? null;
+$raw_lng = $_GET['lng'] ?? $_COOKIE['higoffe_lng'] ?? null;
+$lat = ($raw_lat !== null && is_numeric($raw_lat)) ? (float) $raw_lat : null;
+$lng = ($raw_lng !== null && is_numeric($raw_lng)) ? (float) $raw_lng : null;
 
 $distance_km = null;
 if ($lat !== null && $lng !== null && !empty($cafe['latitude']) && !empty($cafe['longitude'])) {
@@ -116,6 +128,11 @@ foreach (['Coffee', 'Matcha & Tea', 'Shakes & Coolers', 'Pastries & Sweets', 'Sa
     }
 }
 
+$initial_tab = (string) ($_GET['tab'] ?? 'posts');
+if (!in_array($initial_tab, ['posts', 'menu', 'sips', 'reviews'], true)) {
+    $initial_tab = 'posts';
+}
+
 $wants_location = true;
 $no_shell = true;
 require_once __DIR__ . '/../includes/header.php';
@@ -123,351 +140,554 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="mx-auto max-w-6xl px-4 pb-24 pt-3 lg:px-6 lg:pb-12">
 
-    <!-- Storefront Cover Banner -->
-    <div class="relative h-44 w-full overflow-hidden rounded-2xl bg-stone-200 shadow-sm sm:h-56 lg:h-[290px] lg:rounded-3xl">
+    <!-- Cover Banner -->
+    <div class="relative h-44 w-full overflow-hidden rounded-2xl bg-surface2 sm:h-56 lg:h-[260px] lg:rounded-3xl">
         <?php if (!empty($cafe['cover_url'])): ?>
-            <img src="<?= htmlspecialchars($cafe['cover_url'], ENT_QUOTES, 'UTF-8') ?>"
+            <img src="<?= htmlspecialchars(Uploads::mediaUrl($cafe['cover_url']), ENT_QUOTES, 'UTF-8') ?>"
                  alt="<?= htmlspecialchars($cafe['cafe_name'], ENT_QUOTES, 'UTF-8') ?>"
                  class="h-full w-full object-cover">
-            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent"></div>
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent"></div>
         <?php else: ?>
-            <div class="flex h-full w-full items-center justify-center bg-coffee/15 text-coffee">
+            <div class="flex h-full w-full items-center justify-center bg-accent/10 text-accent">
                 <?php icon('storefront', 'w-14 h-14'); ?>
             </div>
         <?php endif; ?>
 
         <a href="/cafes/discover.php" aria-label="Back"
-           class="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-stone-700 shadow-md lg:hidden">
+           class="absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface/90 text-ink shadow-md lg:hidden">
             <?php icon('arrow-left', 'w-5 h-5'); ?>
         </a>
     </div>
 
-    <!-- Profile Header Card (cleanly positioned below cover; only logo slightly overlaps) -->
-    <div class="mt-3 rounded-2xl border border-stone-100 bg-white p-4 shadow-sm sm:p-5 lg:rounded-3xl lg:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div class="flex items-start gap-3.5 sm:gap-4 min-w-0">
-                <div class="-mt-10 h-16 w-16 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-stone-100 shadow-md sm:-mt-12 sm:h-20 sm:w-20 lg:-mt-14 lg:h-24 lg:w-24">
-                    <?php if (!empty($cafe['logo_url'])): ?>
-                        <img src="<?= htmlspecialchars($cafe['logo_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
-                    <?php else: ?>
-                        <div class="flex h-full w-full items-center justify-center bg-coffee text-2xl font-extrabold text-white">
-                            <?= htmlspecialchars(mb_substr($cafe['cafe_name'], 0, 1), ENT_QUOTES, 'UTF-8') ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
-
-                <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h1 class="text-lg font-black tracking-tight text-stone-900 sm:text-xl lg:text-2xl">
-                            <?= htmlspecialchars($cafe['cafe_name'], ENT_QUOTES, 'UTF-8') ?>
-                        </h1>
-                        <?php if ($cafe['is_verified']): ?>
-                            <span title="Verified Café" class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-accent">
-                                <?php icon('check-badge-solid', 'w-3.5 h-3.5 text-accent'); ?> Verified
-                            </span>
+    <!-- Profile Header Card + Integrated Page Tabs -->
+    <div class="mt-3 overflow-hidden rounded-2xl border border-line bg-surface lg:rounded-3xl">
+        <div class="p-4 sm:p-5 lg:px-6 lg:pt-5 lg:pb-4">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-start gap-3.5 sm:gap-4 min-w-0">
+                    <div class="-mt-10 h-16 w-16 shrink-0 overflow-hidden rounded-full border-4 border-surface bg-surface2 shadow-md sm:-mt-12 sm:h-20 sm:w-20 lg:-mt-14 lg:h-24 lg:w-24">
+                        <?php if (!empty($cafe['logo_url'])): ?>
+                            <img src="<?= htmlspecialchars(Uploads::mediaUrl($cafe['logo_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                        <?php else: ?>
+                            <div class="flex h-full w-full items-center justify-center bg-coffee text-2xl font-extrabold text-white">
+                                <?= htmlspecialchars(mb_substr($cafe['cafe_name'], 0, 1), ENT_QUOTES, 'UTF-8') ?>
+                            </div>
                         <?php endif; ?>
                     </div>
 
-                    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500">
-                        <div class="flex items-center">
-                            <?php render_stars(isset($cafe['rating_avg']) ? (float) $cafe['rating_avg'] : null, (int) ($cafe['rating_count'] ?? 0)); ?>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-lg font-black tracking-tight text-ink sm:text-xl lg:text-2xl">
+                                <?= htmlspecialchars($cafe['cafe_name'], ENT_QUOTES, 'UTF-8') ?>
+                            </h1>
+                            <?php if ($cafe['is_verified']): ?>
+                                <span title="Verified Café" class="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">
+                                    <?php icon('check-badge-solid', 'w-3.5 h-3.5 text-accent'); ?> Verified
+                                </span>
+                            <?php endif; ?>
                         </div>
-                        <?php if (!empty($cafe['address'])): ?>
-                            <span class="flex items-center gap-1">
-                                <?php icon('map-pin-solid', 'w-3.5 h-3.5 text-accent'); ?>
-                                <?= htmlspecialchars($cafe['address'], ENT_QUOTES, 'UTF-8') ?>
-                            </span>
-                        <?php endif; ?>
-                        <?php if ($distance_km !== null): ?>
-                            <span class="rounded-full bg-cream px-2 py-0.5 text-[11px] font-bold text-coffee">
-                                <?= number_format($distance_km, 1) ?> km away
-                            </span>
-                        <?php endif; ?>
-                        <?php if (!empty($cafe['latitude']) && !empty($cafe['longitude'])): ?>
-                            <a href="https://www.google.com/maps/dir/?api=1&destination=<?= urlencode($cafe['latitude'] . ',' . $cafe['longitude']) ?>"
-                               target="_blank" rel="noopener noreferrer"
-                               class="inline-flex items-center gap-1 font-bold text-accent hover:underline">
-                                <?php icon('arrow-top-right', 'w-3 h-3'); ?> Directions
-                            </a>
-                        <?php endif; ?>
-                    </div>
-
-                    <?php if (!empty($cafe['description'])): ?>
-                        <p class="mt-2 max-w-2xl text-xs leading-relaxed text-stone-600 sm:text-sm">
-                            <?= nl2br(htmlspecialchars($cafe['description'], ENT_QUOTES, 'UTF-8')) ?>
+                        <p class="mt-0.5 text-xs font-semibold text-muted">
+                            <?= $follower_count ?> follower<?= $follower_count === 1 ? '' : 's' ?>
+                            <?php if (!empty($cafe['rating_count'])): ?>
+                                &middot; <?= number_format((float) $cafe['rating_avg'], 1) ?> (<?= (int) $cafe['rating_count'] ?> review<?= (int) $cafe['rating_count'] === 1 ? '' : 's' ?>)
+                            <?php endif; ?>
                         </p>
+                        <?php if (!empty($cafe['description'])): ?>
+                            <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted sm:text-sm">
+                                <?= nl2br(htmlspecialchars($cafe['description'], ENT_QUOTES, 'UTF-8')) ?>
+                            </p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <?php if ($is_customer): ?>
+                        <form method="post" action="/chat/start.php" class="flex-1 sm:flex-initial">
+                            <input type="hidden" name="cafe_id" value="<?= $cafe_id ?>">
+                            <button type="submit"
+                                    class="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition">
+                                <?php icon('chat-bubble', 'w-4 h-4'); ?>
+                                <span>Chat &amp; Order</span>
+                            </button>
+                        </form>
+                        <form method="post" class="flex-1 sm:flex-initial">
+                            <input type="hidden" name="action" value="toggle_follow">
+                            <button type="submit"
+                                    class="w-full sm:w-auto rounded-full px-5 py-2.5 text-xs font-bold transition <?= $is_following ? 'border border-line bg-surface2 text-ink hover:border-accent' : 'border border-accent text-accent hover:bg-accent/10' ?>">
+                                <?= $is_following ? 'Following' : 'Follow' ?>
+                            </button>
+                        </form>
                     <?php endif; ?>
+                    <form method="post" action="/reports/submit.php" class="report-form">
+                        <input type="hidden" name="target_type" value="cafe">
+                        <input type="hidden" name="target_id" value="<?= $cafe_id ?>">
+                        <input type="hidden" name="return_to" value="/cafes/view.php?id=<?= $cafe_id ?>">
+                        <input type="hidden" name="reason" class="reason-input">
+                        <button type="submit" title="Report café"
+                                class="rounded-full border border-line px-3 py-2.5 text-[11px] font-semibold text-muted hover:border-red-400 hover:text-red-500">
+                            Report
+                        </button>
+                    </form>
                 </div>
             </div>
+        </div>
 
-            <!-- Actions -->
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <?php if ($is_customer): ?>
-                    <form method="post" class="flex-1 sm:flex-initial">
-                        <input type="hidden" name="action" value="toggle_follow">
-                        <button type="submit"
-                                class="w-full sm:w-auto rounded-full px-5 py-2.5 text-xs font-bold transition <?= $is_following ? 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-50' : 'border border-coffee bg-white text-coffee hover:bg-cream' ?>">
-                            <?= $is_following ? 'Following' : 'Follow' ?>
-                        </button>
-                    </form>
-                    <form method="post" action="/chat/start.php" class="flex-1 sm:flex-initial">
-                        <input type="hidden" name="cafe_id" value="<?= $cafe_id ?>">
-                        <button type="submit"
-                                class="w-full sm:w-auto rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95 active:scale-[0.99] transition">
-                            Chat &amp; Order
-                        </button>
-                    </form>
-                <?php endif; ?>
-                <form method="post" action="/reports/submit.php" class="report-form">
-                    <input type="hidden" name="target_type" value="cafe">
-                    <input type="hidden" name="target_id" value="<?= $cafe_id ?>">
-                    <input type="hidden" name="return_to" value="/cafes/view.php?id=<?= $cafe_id ?>">
-                    <input type="hidden" name="reason" class="reason-input">
-                    <button type="submit" title="Report café"
-                            class="rounded-full border border-stone-200 px-3 py-2 text-[11px] font-semibold text-stone-400 hover:border-red-200 hover:text-red-500">
-                        Report
-                    </button>
-                </form>
-            </div>
+        <!-- Facebook-Style Page Tabs -->
+        <div class="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-line px-4 lg:px-6" role="tablist">
+            <?php
+            $pageTabs = [
+                'posts'   => 'Posts (' . count($posts) . ')',
+                'menu'    => 'Menu (' . count($products) . ')',
+                'sips'    => 'Sips (' . count($sip_posts) . ')',
+                'reviews' => 'Reviews (' . count($reviews) . ')',
+            ];
+            foreach ($pageTabs as $tKey => $tLabel):
+                $on = $initial_tab === $tKey;
+            ?>
+                <button type="button"
+                        class="cafe-tab-btn shrink-0 border-b-2 px-4 py-3 text-xs font-extrabold transition <?= $on ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink' ?>"
+                        data-cafe-tab="<?= $tKey ?>">
+                    <?= htmlspecialchars($tLabel, ENT_QUOTES, 'UTF-8') ?>
+                </button>
+            <?php endforeach; ?>
         </div>
     </div>
 
-    <!-- Menu Section -->
-    <section class="mt-6">
-        <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex items-baseline gap-2">
-                <h2 class="text-lg font-extrabold text-stone-900">Menu</h2>
-                <span class="text-xs font-semibold text-stone-400"><?= count($products) ?> items</span>
-            </div>
-            <?php if (!empty($products)): ?>
-                <div class="relative w-full sm:w-64">
-                    <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-400">
-                        <?php icon('magnifying-glass', 'w-4 h-4'); ?>
-                    </span>
-                    <input type="search" id="storefront-search" placeholder="Search menu…"
-                           class="w-full rounded-full border border-stone-200 bg-white py-2 pl-9 pr-4 text-xs text-stone-800 placeholder:text-stone-400 focus:border-coffee focus:outline-none">
-                </div>
-            <?php endif; ?>
-        </div>
+    <!-- 2-Column Organized Content: Sticky Details Left + Tabbed Content Right -->
+    <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
 
-        <?php if (!empty($products) && count($categories) > 1): ?>
-            <div class="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1" id="storefront-categories">
-                <?php foreach ($categories as $idx => $cat): ?>
-                    <button type="button"
-                            data-cat="<?= htmlspecialchars($cat, ENT_QUOTES, 'UTF-8') ?>"
-                            class="store-cat-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition <?= $idx === 0 ? 'bg-coffee text-white shadow-sm' : 'border border-stone-200 bg-white text-stone-600 hover:border-coffee/40' ?>">
-                        <?= htmlspecialchars($cat, ENT_QUOTES, 'UTF-8') ?>
-                    </button>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
+        <!-- Left Sticky Details Column -->
+        <aside class="space-y-4 lg:sticky lg:top-5">
+            <div class="rounded-2xl border border-line bg-surface p-4">
+                <h2 class="text-sm font-extrabold text-ink">Details</h2>
+                <div class="mt-3 space-y-2.5 text-xs text-muted">
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-amber-400 shrink-0"><?php icon('star-solid', 'w-4 h-4'); ?></span>
+                        <div>
+                            <?php render_stars(isset($cafe['rating_avg']) ? (float) $cafe['rating_avg'] : null, (int) ($cafe['rating_count'] ?? 0)); ?>
+                        </div>
+                    </div>
 
-        <?php if (empty($products)): ?>
-            <?php render_empty_state('beaker', 'No menu items yet'); ?>
-        <?php else: ?>
-            <div id="storefront-empty-filter" class="hidden rounded-2xl border border-stone-100 bg-white p-8 text-center">
-                <p class="text-sm font-semibold text-stone-600">No items match your search.</p>
-                <button type="button" id="storefront-reset-btn" class="mt-3 rounded-full bg-coffee px-4 py-2 text-xs font-bold text-white">Show all</button>
-            </div>
-
-            <div id="storefront-grid" class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-                <?php foreach ($products as $product):
-                    $pid = (int) $product['product_id'];
-                    $search_blob = strtolower($product['product_name'] . ' ' . ($product['description'] ?? '') . ' ' . $product['_category']);
-                ?>
-                    <article class="store-product-card group flex flex-col overflow-hidden rounded-2xl border border-stone-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                             data-category="<?= htmlspecialchars($product['_category'], ENT_QUOTES, 'UTF-8') ?>"
-                             data-search="<?= htmlspecialchars($search_blob, ENT_QUOTES, 'UTF-8') ?>">
-                        <a href="/menu/view.php?id=<?= $pid ?>" class="relative block aspect-[4/3] w-full overflow-hidden bg-stone-100">
-                            <?php if (!empty($product['image_url'])): ?>
-                                <img src="<?= htmlspecialchars($product['image_url'], ENT_QUOTES, 'UTF-8') ?>"
-                                     alt="<?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?>"
-                                     loading="lazy" decoding="async"
-                                     class="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]">
-                            <?php else: ?>
-                                <div class="flex h-full w-full items-center justify-center text-stone-300">
-                                    <?php icon('beaker', 'w-9 h-9'); ?>
-                                </div>
-                            <?php endif; ?>
-                            <?php if (!empty($product['rating_count'])): ?>
-                                <span class="absolute left-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-stone-800 shadow-sm">
-                                    <?php icon('star-solid', 'w-3 h-3 text-amber-400'); ?>
-                                    <?= number_format((float) $product['rating_avg'], 1) ?>
-                                </span>
-                            <?php endif; ?>
-                        </a>
-
-                        <div class="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
-                            <div>
-                                <a href="/menu/view.php?id=<?= $pid ?>" class="block">
-                                    <h3 class="line-clamp-1 text-xs font-extrabold text-stone-900 sm:text-sm group-hover:text-coffee">
-                                        <?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?>
-                                    </h3>
-                                </a>
-                                <?php if (!empty($product['description'])): ?>
-                                    <p class="mt-1 line-clamp-2 text-[11px] leading-snug text-stone-500">
-                                        <?= htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8') ?>
-                                    </p>
-                                <?php endif; ?>
-                            </div>
-
-                            <div class="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-stone-100">
-                                <div class="min-w-0">
-                                    <p class="text-xs font-black text-coffee-dark sm:text-sm">
-                                        &#8369;<?= number_format((float) $product['base_price'], 2) ?>
-                                    </p>
-                                    <p class="flex items-center gap-0.5 text-[10px] <?= !empty($product['liked_by_viewer']) ? 'text-accent font-semibold' : 'text-stone-400' ?>">
-                                        <?php icon(!empty($product['liked_by_viewer']) ? 'heart-solid' : 'heart', 'w-3 h-3'); ?>
-                                        <span><?= (int) ($product['like_count'] ?? 0) ?></span>
-                                    </p>
-                                </div>
-
-                                <?php if ($is_customer): ?>
-                                    <a href="/orders/quick_order.php?cafe_id=<?= $cafe_id ?>&product_id=<?= $pid ?>"
-                                       class="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:opacity-90 active:scale-95 transition">
-                                        Order Now
-                                    </a>
-                                <?php else: ?>
-                                    <a href="/menu/view.php?id=<?= $pid ?>"
-                                       class="shrink-0 text-[11px] font-bold text-accent hover:underline">
-                                        View &rarr;
-                                    </a>
+                    <?php if (!empty($cafe['address'])): ?>
+                        <div class="flex items-start gap-2.5">
+                            <span class="mt-0.5 text-accent shrink-0"><?php icon('map-pin-solid', 'w-4 h-4'); ?></span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-ink font-medium"><?= htmlspecialchars($cafe['address'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <?php if ($distance_km !== null): ?>
+                                    <p class="mt-0.5 font-semibold text-accent"><?= number_format($distance_km, 1) ?> km away</p>
                                 <?php endif; ?>
                             </div>
                         </div>
-                    </article>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
-    </section>
-
-    <!-- Reviews & Posts (2-column on desktop, stacked on mobile) -->
-    <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <!-- Reviews -->
-        <section class="lg:col-span-5">
-            <h2 class="mb-3 text-base font-extrabold text-stone-900">Reviews</h2>
-            <div class="space-y-2.5">
-                <?php if ($review_error !== ''): ?>
-                    <script>document.addEventListener('DOMContentLoaded', function () { window.higoffeToast(<?= json_encode($review_error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, 'error'); });</script>
-                <?php endif; ?>
-
-                <?php if ($is_customer): ?>
-                    <?php if ($can_review): ?>
-                        <form method="post" class="rounded-2xl border border-stone-100 bg-white p-4 shadow-sm">
-                            <input type="hidden" name="action" value="submit_review">
-                            <p class="mb-2 text-xs font-bold uppercase tracking-wide text-stone-400"><?= $own_review ? 'Update your review' : 'Write a review' ?></p>
-                            <div class="flex items-center gap-3">
-                                <select name="rating" required class="rounded-xl border border-stone-200 bg-cream p-2 text-sm focus:border-coffee focus:outline-none">
-                                    <option value="">Rating</option>
-                                    <?php for ($i = 5; $i >= 1; $i--): ?>
-                                        <option value="<?= $i ?>" <?= $own_review && (int) $own_review['rating'] === $i ? 'selected' : '' ?>><?= $i ?> star<?= $i > 1 ? 's' : '' ?></option>
-                                    <?php endfor; ?>
-                                </select>
-                                <span class="text-[11px] text-stone-400">Verified — you've ordered here</span>
-                            </div>
-                            <textarea name="review_text" rows="2" maxlength="1000" placeholder="How was it?" class="mt-2 w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm focus:border-coffee focus:outline-none"><?= htmlspecialchars($own_review['review_text'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
-                            <button type="submit" class="mt-2 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:opacity-90"><?= $own_review ? 'Update review' : 'Post review' ?></button>
-                        </form>
-                    <?php else: ?>
-                        <p class="rounded-2xl border border-stone-100 bg-white p-3.5 text-xs text-stone-500">Reviews are from verified customers only — complete an order with this café to leave one.</p>
                     <?php endif; ?>
-                <?php endif; ?>
 
-                <?php if (empty($reviews)): ?>
-                    <?php render_empty_state('star', 'No reviews yet'); ?>
-                <?php else: ?>
-                    <?php foreach ($reviews as $review): ?>
-                        <div class="rounded-2xl border border-stone-100 bg-white p-4 shadow-sm">
-                            <div class="flex items-center gap-2.5">
-                                <?php render_avatar($review['reviewer_avatar_url'] ?? null, $review['reviewer_name'], 'w-8 h-8'); ?>
-                                <div class="min-w-0 flex-1">
-                                    <p class="truncate text-[13px] font-bold text-stone-900"><?= htmlspecialchars($review['reviewer_name'], ENT_QUOTES, 'UTF-8') ?></p>
-                                    <p class="text-[10px] text-stone-400"><?= htmlspecialchars(time_ago($review['created_at']), ENT_QUOTES, 'UTF-8') ?> · Verified order</p>
-                                </div>
-                                <span class="inline-flex shrink-0 items-center gap-0.5">
-                                    <?php for ($i = 1; $i <= 5; $i++): ?>
-                                        <?php icon($i <= (int) $review['rating'] ? 'star-solid' : 'star', 'w-3.5 h-3.5 ' . ($i <= (int) $review['rating'] ? 'text-amber-400' : 'text-stone-300')); ?>
-                                    <?php endfor; ?>
-                                </span>
-                            </div>
-                            <?php if (!empty($review['review_text'])): ?>
-                                <p class="mt-2 whitespace-pre-wrap text-sm text-stone-700"><?= htmlspecialchars($review['review_text'], ENT_QUOTES, 'UTF-8') ?></p>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+                    <?php if (!empty($cafe['latitude']) && !empty($cafe['longitude'])): ?>
+                        <a href="https://www.google.com/maps/dir/?api=1&destination=<?= urlencode($cafe['latitude'] . ',' . $cafe['longitude']) ?>"
+                           target="_blank" rel="noopener noreferrer"
+                           class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-line bg-surface2 py-2 text-xs font-bold text-ink transition hover:border-accent hover:text-accent">
+                            <?php icon('arrow-top-right', 'w-3.5 h-3.5'); ?> Get Directions
+                        </a>
+                    <?php endif; ?>
+                </div>
             </div>
-        </section>
 
-        <!-- Posts -->
-        <section class="lg:col-span-7">
-            <h2 class="mb-3 text-base font-extrabold text-stone-900">Posts</h2>
-            <?php if (empty($posts)): ?>
-                <?php render_empty_state('photo', 'No posts yet'); ?>
-            <?php else: ?>
-                <div class="space-y-3">
-                    <?php foreach ($posts as $post): ?>
-                        <article class="rounded-2xl border border-stone-100 bg-white p-4 shadow-sm">
-                            <?php if (!empty($post['caption'])): ?>
-                                <p class="whitespace-pre-wrap text-sm text-stone-800"><?= htmlspecialchars($post['caption'], ENT_QUOTES, 'UTF-8') ?></p>
-                            <?php endif; ?>
-                            <?php render_post_media($post, $images_by_post[$post['post_id']] ?? []); ?>
-                            <p class="mt-2 flex items-center gap-3 text-[11px] text-stone-400">
-                                <span class="flex items-center gap-1"><?php icon('heart', 'w-3.5 h-3.5'); ?><?= (int) $post['like_count'] ?></span>
-                                <span class="flex items-center gap-1"><?php icon('chat-bubble', 'w-3.5 h-3.5'); ?><?= (int) $post['comment_count'] ?></span>
-                            </p>
-                        </article>
-                    <?php endforeach; ?>
+            <!-- Menu Preview Card (quick jump to Menu tab) -->
+            <?php if (!empty($products)): ?>
+                <div class="rounded-2xl border border-line bg-surface p-4">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-sm font-extrabold text-ink">Menu highlights</h2>
+                        <button type="button" data-jump-tab="menu" class="text-xs font-bold text-accent hover:underline">See all (<?= count($products) ?>)</button>
+                    </div>
+                    <div class="space-y-2.5">
+                        <?php foreach (array_slice($products, 0, 4) as $mp): ?>
+                            <a href="/menu/view.php?id=<?= (int) $mp['product_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1 transition hover:bg-surface2">
+                                <div class="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface2">
+                                    <?php if (!empty($mp['image_url'])): ?>
+                                        <img src="<?= htmlspecialchars(Uploads::mediaUrl($mp['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" class="h-full w-full object-cover">
+                                    <?php else: ?>
+                                        <div class="flex h-full w-full items-center justify-center text-muted"><?php icon('beaker', 'w-4 h-4'); ?></div>
+                                    <?php endif; ?>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-xs font-bold text-ink"><?= htmlspecialchars($mp['product_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                    <p class="text-[11px] font-bold text-accent">&#8369;<?= number_format((float) $mp['base_price'], 2) ?></p>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
             <?php endif; ?>
-        </section>
+        </aside>
+
+        <!-- Right Tabbed Main Column -->
+        <div class="min-w-0">
+
+            <!-- TAB 1: POSTS (Scrollable Feed) -->
+            <section id="cafe-pane-posts" class="cafe-tab-pane <?= $initial_tab === 'posts' ? '' : 'hidden' ?>">
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-base font-extrabold text-ink">Posts</h2>
+                    <a href="/feed/create_post.php" class="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-ink hover:border-accent hover:text-accent">
+                        <?php icon('plus', 'w-3.5 h-3.5'); ?> Share a moment
+                    </a>
+                </div>
+                <?php if (empty($posts)): ?>
+                    <?php render_empty_state('photo', 'No posts yet', 'Be the first to share a moment at this café.'); ?>
+                <?php else: ?>
+                    <div id="cafe-posts-container" class="space-y-4">
+                        <?php foreach ($posts as $post): ?>
+                            <?php include __DIR__ . '/../feed/_post_card.php'; ?>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <!-- TAB 2: MENU -->
+            <section id="cafe-pane-menu" class="cafe-tab-pane <?= $initial_tab === 'menu' ? '' : 'hidden' ?>">
+                <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex items-baseline gap-2">
+                        <h2 class="text-base font-extrabold text-ink">Menu</h2>
+                        <span class="text-xs font-semibold text-muted"><?= count($products) ?> items</span>
+                    </div>
+                    <?php if (!empty($products)): ?>
+                        <div class="relative w-full sm:w-64">
+                            <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted">
+                                <?php icon('magnifying-glass', 'w-4 h-4'); ?>
+                            </span>
+                            <input type="search" id="storefront-search" placeholder="Search menu…"
+                                   class="w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-xs text-ink placeholder:text-muted focus:border-accent focus:outline-none">
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (!empty($products) && count($categories) > 1): ?>
+                    <div class="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1" id="storefront-categories">
+                        <?php foreach ($categories as $idx => $cat): ?>
+                            <button type="button"
+                                    data-cat="<?= htmlspecialchars($cat, ENT_QUOTES, 'UTF-8') ?>"
+                                    class="store-cat-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition <?= $idx === 0 ? 'bg-accent text-white shadow-sm' : 'border border-line bg-surface text-muted hover:text-ink' ?>">
+                                <?= htmlspecialchars($cat, ENT_QUOTES, 'UTF-8') ?>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if (empty($products)): ?>
+                    <?php render_empty_state('beaker', 'No menu items yet'); ?>
+                <?php else: ?>
+                    <div id="storefront-empty-filter" class="hidden rounded-2xl border border-line bg-surface p-8 text-center">
+                        <p class="text-sm font-semibold text-muted">No items match your search.</p>
+                        <button type="button" id="storefront-reset-btn" class="mt-3 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white">Show all</button>
+                    </div>
+
+                    <div id="storefront-grid" class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4">
+                        <?php foreach ($products as $product):
+                            $pid = (int) $product['product_id'];
+                            $search_blob = strtolower($product['product_name'] . ' ' . ($product['description'] ?? '') . ' ' . $product['_category']);
+                        ?>
+                            <article class="store-product-card group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:shadow-md"
+                                     data-category="<?= htmlspecialchars($product['_category'], ENT_QUOTES, 'UTF-8') ?>"
+                                     data-search="<?= htmlspecialchars($search_blob, ENT_QUOTES, 'UTF-8') ?>">
+                                <a href="/menu/view.php?id=<?= $pid ?>" class="relative block aspect-[4/3] w-full overflow-hidden bg-surface2">
+                                    <?php if (!empty($product['image_url'])): ?>
+                                        <img src="<?= htmlspecialchars(Uploads::mediaUrl($product['image_url']), ENT_QUOTES, 'UTF-8') ?>"
+                                             alt="<?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?>"
+                                             loading="lazy" decoding="async"
+                                             class="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]">
+                                    <?php else: ?>
+                                        <div class="flex h-full w-full items-center justify-center text-muted">
+                                            <?php icon('beaker', 'w-9 h-9'); ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($product['rating_count'])): ?>
+                                        <span class="absolute left-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-surface/95 px-2 py-0.5 text-[10px] font-bold text-ink shadow-sm">
+                                            <?php icon('star-solid', 'w-3 h-3 text-amber-400'); ?>
+                                            <?= number_format((float) $product['rating_avg'], 1) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </a>
+
+                                <div class="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
+                                    <div>
+                                        <a href="/menu/view.php?id=<?= $pid ?>" class="block">
+                                            <h3 class="line-clamp-1 text-xs font-extrabold text-ink sm:text-sm group-hover:text-accent">
+                                                <?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?>
+                                            </h3>
+                                        </a>
+                                        <?php if (!empty($product['description'])): ?>
+                                            <p class="mt-1 line-clamp-2 text-[11px] leading-snug text-muted">
+                                                <?= htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8') ?>
+                                            </p>
+                                        <?php endif; ?>
+                                    </div>
+
+                                    <div class="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-black text-ink sm:text-sm">
+                                                &#8369;<?= number_format((float) $product['base_price'], 2) ?>
+                                            </p>
+                                            <p class="flex items-center gap-0.5 text-[10px] <?= !empty($product['liked_by_viewer']) ? 'text-accent font-semibold' : 'text-muted' ?>">
+                                                <?php icon(!empty($product['liked_by_viewer']) ? 'heart-solid' : 'heart', 'w-3 h-3'); ?>
+                                                <span><?= (int) ($product['like_count'] ?? 0) ?></span>
+                                            </p>
+                                        </div>
+
+                                        <?php if ($is_customer): ?>
+                                            <a href="/orders/quick_order.php?cafe_id=<?= $cafe_id ?>&product_id=<?= $pid ?>"
+                                               class="shrink-0 rounded-full bg-accent px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:opacity-90 transition">
+                                                Order Now
+                                            </a>
+                                        <?php else: ?>
+                                            <a href="/menu/view.php?id=<?= $pid ?>"
+                                               class="shrink-0 text-[11px] font-bold text-accent hover:underline">
+                                                View &rarr;
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <!-- TAB 3: SIPS (15s Videos) -->
+            <section id="cafe-pane-sips" class="cafe-tab-pane <?= $initial_tab === 'sips' ? '' : 'hidden' ?>">
+                <h2 class="mb-3 text-base font-extrabold text-ink">Sips</h2>
+                <?php if (empty($sip_posts)): ?>
+                    <?php render_empty_state('video-camera', 'No Sips yet', '15-second video clips from this café will appear here.'); ?>
+                <?php else: ?>
+                    <div class="space-y-4">
+                        <?php foreach ($sip_posts as $post): ?>
+                            <?php include __DIR__ . '/../feed/_post_card.php'; ?>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <!-- TAB 4: REVIEWS -->
+            <section id="cafe-pane-reviews" class="cafe-tab-pane <?= $initial_tab === 'reviews' ? '' : 'hidden' ?>">
+                <h2 class="mb-3 text-base font-extrabold text-ink">Reviews</h2>
+                <div class="space-y-3">
+                    <?php if ($review_error !== ''): ?>
+                        <script>document.addEventListener('DOMContentLoaded', function () { window.higoffeToast(<?= json_encode($review_error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, 'error'); });</script>
+                    <?php endif; ?>
+
+                    <?php if ($is_customer): ?>
+                        <?php if ($can_review): ?>
+                            <form method="post" class="rounded-2xl border border-line bg-surface p-4">
+                                <input type="hidden" name="action" value="submit_review">
+                                <p class="mb-2 text-xs font-bold uppercase tracking-wide text-muted"><?= $own_review ? 'Update your review' : 'Write a review' ?></p>
+                                <div class="flex items-center gap-3">
+                                    <select name="rating" required class="rounded-xl border border-line bg-surface2 p-2 text-sm text-ink focus:border-accent focus:outline-none">
+                                        <option value="">Rating</option>
+                                        <?php for ($i = 5; $i >= 1; $i--): ?>
+                                            <option value="<?= $i ?>" <?= $own_review && (int) $own_review['rating'] === $i ? 'selected' : '' ?>><?= $i ?> star<?= $i > 1 ? 's' : '' ?></option>
+                                        <?php endfor; ?>
+                                    </select>
+                                    <span class="text-[11px] text-muted">Verified — you've ordered here</span>
+                                </div>
+                                <textarea name="review_text" rows="2" maxlength="1000" placeholder="How was it?" class="mt-2 w-full rounded-xl border border-line bg-surface2 p-2.5 text-sm text-ink focus:border-accent focus:outline-none"><?= htmlspecialchars($own_review['review_text'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                                <button type="submit" class="mt-2 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:opacity-90"><?= $own_review ? 'Update review' : 'Post review' ?></button>
+                            </form>
+                        <?php else: ?>
+                            <p class="rounded-2xl border border-line bg-surface p-3.5 text-xs text-muted">Reviews are from verified customers only — complete an order with this café to leave one.</p>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
+                    <?php if (empty($reviews)): ?>
+                        <?php render_empty_state('star', 'No reviews yet'); ?>
+                    <?php else: ?>
+                        <?php foreach ($reviews as $review): ?>
+                            <div class="rounded-2xl border border-line bg-surface p-4">
+                                <div class="flex items-center gap-2.5">
+                                    <?php render_avatar($review['reviewer_avatar_url'] ?? null, $review['reviewer_name'], 'w-8 h-8'); ?>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-[13px] font-bold text-ink"><?= htmlspecialchars($review['reviewer_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                        <p class="text-[10px] text-muted"><?= htmlspecialchars(time_ago($review['created_at']), ENT_QUOTES, 'UTF-8') ?> &middot; Verified order</p>
+                                    </div>
+                                    <span class="inline-flex shrink-0 items-center gap-0.5">
+                                        <?php for ($i = 1; $i <= 5; $i++): ?>
+                                            <?php icon($i <= (int) $review['rating'] ? 'star-solid' : 'star', 'w-3.5 h-3.5 ' . ($i <= (int) $review['rating'] ? 'text-amber-400' : 'text-muted/40')); ?>
+                                        <?php endfor; ?>
+                                    </span>
+                                </div>
+                                <?php if (!empty($review['review_text'])): ?>
+                                    <p class="mt-2 whitespace-pre-wrap text-sm text-ink"><?= htmlspecialchars($review['review_text'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+            </section>
+        </div>
     </div>
 </div>
 
 <script>
 (function () {
+    // Page tabs (Posts | Menu | Sips | Reviews)
+    function activateTab(tabKey) {
+        document.querySelectorAll('.cafe-tab-btn').forEach(b => {
+            const on = b.dataset.cafeTab === tabKey;
+            b.className = 'cafe-tab-btn shrink-0 border-b-2 px-4 py-3 text-xs font-extrabold transition ' +
+                (on ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-ink');
+        });
+        document.querySelectorAll('.cafe-tab-pane').forEach(p => {
+            p.classList.toggle('hidden', p.id !== 'cafe-pane-' + tabKey);
+        });
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', tabKey);
+        window.history.replaceState({}, '', url.toString());
+    }
+
+    document.querySelectorAll('.cafe-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => activateTab(btn.dataset.cafeTab));
+    });
+    document.querySelectorAll('[data-jump-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            activateTab(btn.dataset.jumpTab);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    });
+
+    // Menu search & category filter
     const search = document.getElementById('storefront-search');
     const grid   = document.getElementById('storefront-grid');
     const empty  = document.getElementById('storefront-empty-filter');
     const reset  = document.getElementById('storefront-reset-btn');
-    if (!grid) return;
-
-    let activeCat = 'All';
-
-    function filterMenu() {
-        const q = search ? search.value.trim().toLowerCase() : '';
-        let shown = 0;
-        grid.querySelectorAll('.store-product-card').forEach(card => {
-            const matchCat = activeCat === 'All' || card.dataset.category === activeCat;
-            const matchQ   = q === '' || (card.dataset.search || '').includes(q);
-            const show = matchCat && matchQ;
-            card.classList.toggle('hidden', !show);
-            if (show) shown++;
+    if (grid) {
+        let activeCat = 'All';
+        function filterMenu() {
+            const q = search ? search.value.trim().toLowerCase() : '';
+            let shown = 0;
+            grid.querySelectorAll('.store-product-card').forEach(card => {
+                const matchCat = activeCat === 'All' || card.dataset.category === activeCat;
+                const matchQ   = q === '' || (card.dataset.search || '').includes(q);
+                const show = matchCat && matchQ;
+                card.classList.toggle('hidden', !show);
+                if (show) shown++;
+            });
+            if (empty) empty.classList.toggle('hidden', shown > 0);
+        }
+        document.querySelectorAll('.store-cat-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeCat = btn.dataset.cat;
+                document.querySelectorAll('.store-cat-btn').forEach(b => {
+                    const active = b === btn;
+                    b.className = 'store-cat-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ' +
+                        (active ? 'bg-accent text-white shadow-sm' : 'border border-line bg-surface text-muted hover:text-ink');
+                });
+                filterMenu();
+            });
         });
-        if (empty) empty.classList.toggle('hidden', shown > 0);
+        if (search) search.addEventListener('input', filterMenu);
+        if (reset) {
+            reset.addEventListener('click', () => {
+                if (search) search.value = '';
+                document.querySelector('.store-cat-btn[data-cat="All"]')?.click();
+            });
+        }
     }
 
-    document.querySelectorAll('.store-cat-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            activeCat = btn.dataset.cat;
-            document.querySelectorAll('.store-cat-btn').forEach(b => {
-                const active = b === btn;
-                b.className = 'store-cat-btn shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ' +
-                    (active ? 'bg-coffee text-white shadow-sm' : 'border border-stone-200 bg-white text-stone-600 hover:border-coffee/40');
+    // Post interactions inside Posts & Sips tabs
+    document.addEventListener('click', async function (e) {
+        const card = e.target.closest('.feed-post-card');
+        if (!card) return;
+
+        const moreBtn = e.target.closest('.see-more-btn');
+        if (moreBtn) {
+            const box = moreBtn.closest('div');
+            box.querySelector('.caption-short').classList.add('hidden');
+            box.querySelector('.caption-full').classList.remove('hidden');
+            return;
+        }
+        const lessBtn = e.target.closest('.see-less-btn');
+        if (lessBtn) {
+            const box = lessBtn.closest('div');
+            box.querySelector('.caption-full').classList.add('hidden');
+            box.querySelector('.caption-short').classList.remove('hidden');
+            return;
+        }
+        const shareBtn = e.target.closest('.share-btn');
+        if (shareBtn) {
+            const url = window.location.origin + '/feed/post.php?id=' + shareBtn.dataset.postId;
+            navigator.clipboard.writeText(url).then(() => window.higoffeToast && window.higoffeToast('Link copied!', 'success'));
+            return;
+        }
+        const cmtBtn = e.target.closest('.comment-toggle');
+        if (cmtBtn) {
+            const sec = card.querySelector('.comment-section');
+            if (sec) {
+                sec.classList.toggle('hidden');
+                if (!sec.classList.contains('hidden')) sec.querySelector('.comment-input')?.focus();
+            }
+            return;
+        }
+        const saveBtn = e.target.closest('.save-btn');
+        if (saveBtn) {
+            const out = saveBtn.querySelector('.bookmark-outline');
+            const sol = saveBtn.querySelector('.bookmark-solid');
+            const res = await fetch('/feed/save.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'post_id=' + encodeURIComponent(saveBtn.dataset.postId)
             });
-            filterMenu();
-        });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+                saveBtn.classList.toggle('text-accent', data.saved);
+                saveBtn.classList.toggle('text-muted', !data.saved);
+                out.classList.toggle('hidden', data.saved);
+                sol.classList.toggle('hidden', !data.saved);
+            }
+            return;
+        }
+        const likeBtn = e.target.closest('.like-btn');
+        if (likeBtn) {
+            const res = await fetch('/feed/like.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'post_id=' + encodeURIComponent(likeBtn.dataset.postId)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                likeBtn.querySelector('.like-count').textContent = data.like_count;
+                likeBtn.classList.toggle('text-accent', data.liked);
+                likeBtn.classList.toggle('text-muted', !data.liked);
+                likeBtn.querySelector('.heart-outline').classList.toggle('hidden', data.liked);
+                likeBtn.querySelector('.heart-solid').classList.toggle('hidden', !data.liked);
+            }
+        }
     });
 
-    if (search) search.addEventListener('input', filterMenu);
-    if (reset) {
-        reset.addEventListener('click', () => {
-            if (search) search.value = '';
-            const allBtn = document.querySelector('.store-cat-btn[data-cat="All"]');
-            if (allBtn) allBtn.click();
+    document.addEventListener('submit', async function (e) {
+        const form = e.target.closest('.feed-post-card .comment-form');
+        if (!form) return;
+        e.preventDefault();
+        const input = form.querySelector('.comment-input');
+        const text = input.value.trim();
+        if (!text) return;
+        const res = await fetch('/feed/comment.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'post_id=' + encodeURIComponent(form.dataset.postId) + '&comment_text=' + encodeURIComponent(text)
         });
-    }
+        const data = await res.json();
+        if (res.ok && data.success) {
+            const card = form.closest('.feed-post-card');
+            const list = card.querySelector('.comment-list');
+            const row = document.createElement('div');
+            row.className = 'flex items-start gap-2';
+            const p = document.createElement('p');
+            p.className = 'rounded-xl bg-surface2 px-3 py-1.5 text-xs text-ink';
+            const strong = document.createElement('span');
+            strong.className = 'font-bold';
+            strong.textContent = data.commenter_name + ' ';
+            p.appendChild(strong);
+            p.appendChild(document.createTextNode(text));
+            row.appendChild(p);
+            list.appendChild(row);
+            input.value = '';
+        }
+    });
 })();
 </script>
-<script src="/includes/location.js"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
