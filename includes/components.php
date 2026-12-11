@@ -2,6 +2,7 @@
 // Reusable UI components for the mobile+desktop layout. Heroicons only
 // (via includes/icons.php) — no emoji. Pure presentation.
 require_once __DIR__ . '/icons.php';
+require_once __DIR__ . '/../config/Uploads.php';
 
 // Relative post age: "Just now", "5 mins ago", "3 hrs ago", "2 days
 // ago", then the actual date past a week.
@@ -151,7 +152,7 @@ function render_avatar(?string $url, string $name, string $size_classes = 'w-9 h
     $is_online = $last_active_at !== null && (time() - strtotime($last_active_at)) < 300; // 5 min
     ?><span class="relative inline-block shrink-0 <?= $size_classes ?>"><?php
     if (!empty($url)) {
-        ?><img src="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full rounded-full object-cover"><?php
+        ?><img src="<?= htmlspecialchars(Uploads::mediaUrl($url), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full rounded-full object-cover"><?php
     } else {
         $initial = mb_strtoupper(mb_substr(trim($name) !== '' ? $name : '?', 0, 1));
         ?><div class="flex h-full w-full items-center justify-center rounded-full bg-coffee/10 text-sm font-bold text-coffee"><?= htmlspecialchars($initial, ENT_QUOTES, 'UTF-8') ?></div><?php
@@ -172,7 +173,7 @@ function render_product_chip(array $post): void {
     <a href="/menu/view.php?id=<?= (int) $post['product_id'] ?>" class="mt-2.5 flex items-center gap-3 rounded-xl border border-line bg-surface2 p-2.5 transition-colors hover:border-accent">
         <div class="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface">
             <?php if (!empty($post['tagged_product_image'])): ?>
-                <img src="<?= htmlspecialchars($post['tagged_product_image'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
+                <img src="<?= htmlspecialchars(Uploads::mediaUrl($post['tagged_product_image']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
             <?php else: ?>
                 <div class="flex h-full w-full items-center justify-center text-muted"><?php icon('beaker', 'w-5 h-5'); ?></div>
             <?php endif; ?>
@@ -193,9 +194,10 @@ function render_product_chip(array $post): void {
 function render_post_media(array $post, array $images): void {
     if (($post['post_type'] ?? 'moment') === 'sip' && !empty($post['video_url'])) {
         $dur = !empty($post['video_duration']) ? ' · ' . (int) $post['video_duration'] . 's' : '';
+        $vid_src = Uploads::mediaUrl($post['video_url']);
         ?>
         <div class="relative mt-2.5 overflow-hidden rounded-2xl bg-black">
-            <video src="<?= htmlspecialchars($post['video_url'], ENT_QUOTES, 'UTF-8') ?>#t=0.001"
+            <video src="<?= htmlspecialchars($vid_src, ENT_QUOTES, 'UTF-8') ?>#t=0.001"
                    controls playsinline loop muted preload="metadata"
                    class="sip-video max-h-[78vh] w-full object-contain"></video>
             <span class="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
@@ -209,19 +211,19 @@ function render_post_media(array $post, array $images): void {
 
     if (empty($images)) {
         if (!empty($post['image_url'])) {
-            ?><img src="<?= htmlspecialchars($post['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2.5 max-h-[78vh] w-full cursor-pointer rounded-2xl bg-surface2/40 object-contain"><?php
+            ?><img src="<?= htmlspecialchars(Uploads::mediaUrl($post['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2.5 max-h-[78vh] w-full cursor-pointer rounded-2xl bg-surface2/40 object-contain"><?php
         }
         return;
     }
     if (count($images) === 1) {
-        ?><img src="<?= htmlspecialchars($images[0]['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2.5 max-h-[78vh] w-full cursor-pointer rounded-2xl bg-surface2/40 object-contain"><?php
+        ?><img src="<?= htmlspecialchars(Uploads::mediaUrl($images[0]['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img mt-2.5 max-h-[78vh] w-full cursor-pointer rounded-2xl bg-surface2/40 object-contain"><?php
         return;
     }
     ?>
     <div class="post-carousel group relative mt-2.5">
         <div class="carousel-track no-scrollbar flex snap-x snap-mandatory items-center gap-0 overflow-x-auto rounded-2xl bg-surface2/40">
             <?php foreach ($images as $img): ?>
-                <img src="<?= htmlspecialchars($img['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img max-h-[75vh] w-full shrink-0 snap-center cursor-pointer object-contain">
+                <img src="<?= htmlspecialchars(Uploads::mediaUrl($img['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="lightbox-img max-h-[75vh] w-full shrink-0 snap-center cursor-pointer object-contain">
             <?php endforeach; ?>
         </div>
         <span class="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white carousel-counter">1/<?= count($images) ?></span>

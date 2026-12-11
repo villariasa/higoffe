@@ -46,6 +46,26 @@ class Uploads {
     // stops a malicious client from POSTing the form directly with an
     // arbitrary string, including a `javascript:` URL that would later
     // execute when rendered inside an <a href>.
+    public static function mediaUrl(?string $url): string {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return '';
+        }
+        $parts = parse_url($url);
+        $worker = rtrim(self::workerUrl(), '/');
+        if ($parts !== false && isset($parts['host']) && $worker !== '') {
+            $host = strtolower($parts['host']);
+            $pub = strtolower(self::publicHost());
+            if (($pub !== '' && $host === $pub) || str_ends_with($host, '.r2.dev')) {
+                $path = ltrim((string) ($parts['path'] ?? ''), '/');
+                if ($path !== '') {
+                    return $worker . '/media/' . $path;
+                }
+            }
+        }
+        return $url;
+    }
+
     public static function isAllowedMediaUrl(string $url): bool {
         if ($url === '') {
             return true; // empty is fine — "no image" is a valid value everywhere this is used
