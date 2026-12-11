@@ -128,6 +128,8 @@
 
                 if (!panel.dataset.loaded) {
                     panel.innerHTML = '<p class="p-4 text-xs text-stone-400">Loading order details…</p>';
+                    panel.dataset.open = '1';
+                    panel.style.maxHeight = '2000px';
                     try {
                         const res = await fetch('/orders/detail_fragment.php?id=' + id, { cache: 'no-store' });
                         panel.innerHTML = res.ok ? await res.text() : '<p class="p-4 text-xs text-red-500">Could not load this order.</p>';
@@ -138,9 +140,10 @@
                     } catch (err) {
                         panel.innerHTML = '<p class="p-4 text-xs text-red-500">Network error — tap to retry.</p>';
                     }
+                } else {
+                    panel.dataset.open = '1';
+                    panel.style.maxHeight = '2000px';
                 }
-                panel.dataset.open = '1';
-                panel.style.maxHeight = '2000px';
             });
         });
     }

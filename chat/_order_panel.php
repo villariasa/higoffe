@@ -15,8 +15,8 @@ if ($is_peer) {
     return;
 }
 
-$active_stub = $orderModel->getActiveForConversation($conversation_id);
-$panel_order = $active_stub ? $orderModel->getWithItems((int) $active_stub['order_id']) : null;
+$active_stub = $active_order_stub ?? $orderModel->getActiveForConversation($conversation_id);
+$panel_order = $active_stub ? ($orders_by_id[(int) $active_stub['order_id']] ?? $orderModel->getWithItems((int) $active_stub['order_id'])) : null;
 $past_orders = $orderModel->getPastForConversation($conversation_id, $panel_order ? (int) $panel_order['order_id'] : 0, 5);
 ?>
 <div class="space-y-4 p-4">

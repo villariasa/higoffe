@@ -236,22 +236,100 @@ class Order {
     }
 
     /**
+     * Batch-load full order details (items, addons, events) for multiple orders
+     * in at most 4 flat queries, eliminating N+1 round-trips in chat threads.
+     */
+    public function getWithItemsBatch(array $order_ids): array {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $order_ids), static fn ($id) => $id > 0)));
+        if (empty($ids)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $ordStmt = $this->pdo->prepare(
+            "SELECT o.*, os.status_label
+             FROM orders o
+             JOIN order_statuses os ON o.status_id = os.status_id
+             WHERE o.order_id IN ($placeholders)"
+        );
+        $ordStmt->execute($ids);
+        $orders = [];
+        foreach ($ordStmt->fetchAll() as $row) {
+            $oid = (int) $row['order_id'];
+            $row['items'] = [];
+            $row['events'] = [];
+            $orders[$oid] = $row;
+        }
+        if (empty($orders)) {
+            return [];
+        }
+
+        $itemStmt = $this->pdo->prepare(
+            "SELECT oi.*, p.product_name, p.image_url AS product_image_url, ps.size_label
+             FROM order_items oi
+             JOIN products p ON oi.product_id = p.product_id
+             LEFT JOIN product_sizes ps ON oi.size_id = ps.size_id
+             WHERE oi.order_id IN ($placeholders)
+             ORDER BY oi.order_item_id"
+        );
+        $itemStmt->execute($ids);
+        $itemsById = [];
+        $itemOrderMap = [];
+        foreach ($itemStmt->fetchAll() as $it) {
+            $itid = (int) $it['order_item_id'];
+            $it['addons'] = [];
+            $itemsById[$itid] = $it;
+            $itemOrderMap[$itid] = (int) $it['order_id'];
+        }
+
+        if (!empty($itemsById)) {
+            $itemIds = array_keys($itemsById);
+            $itemPh = implode(',', array_fill(0, count($itemIds), '?'));
+            $addonStmt = $this->pdo->prepare(
+                "SELECT oia.*, pa.addon_label
+                 FROM order_item_addons oia
+                 JOIN product_addons pa ON oia.addon_id = pa.addon_id
+                 WHERE oia.order_item_id IN ($itemPh)"
+            );
+            $addonStmt->execute($itemIds);
+            foreach ($addonStmt->fetchAll() as $ad) {
+                $itid = (int) $ad['order_item_id'];
+                if (isset($itemsById[$itid])) {
+                    $itemsById[$itid]['addons'][] = $ad;
+                }
+            }
+            foreach ($itemsById as $itid => $it) {
+                $oid = $itemOrderMap[$itid];
+                if (isset($orders[$oid])) {
+                    $orders[$oid]['items'][] = $it;
+                }
+            }
+        }
+
+        $evStmt = $this->pdo->prepare(
+            "SELECT order_id, event_type, MAX(created_at) AS created_at
+             FROM order_events
+             WHERE order_id IN ($placeholders)
+             GROUP BY order_id, event_type"
+        );
+        $evStmt->execute($ids);
+        foreach ($evStmt->fetchAll() as $ev) {
+            $oid = (int) $ev['order_id'];
+            if (isset($orders[$oid])) {
+                $orders[$oid]['events'][$ev['event_type']] = $ev['created_at'];
+            }
+        }
+
+        return $orders;
+    }
+
+    /**
      * Full order details with items, addons, and event timeline map.
      */
     public function getWithItems(int $order_id): ?array {
-        $order = $this->getById($order_id);
-        if (!$order) return null;
-
-        $itemModel = new OrderItem($this->pdo);
-        $items = $itemModel->getForOrder($order_id);
-        foreach ($items as &$item) {
-            $item['addons'] = $itemModel->getAddonsForItem((int) $item['order_item_id']);
-        }
-        unset($item);
-
-        $order['items'] = $items;
-        $order['events'] = (new OrderEvent($this->pdo))->getMapForOrder($order_id);
-        return $order;
+        $batch = $this->getWithItemsBatch([$order_id]);
+        return $batch[$order_id] ?? null;
     }
 
     public function getPastForConversation(int $conversation_id, int $exclude_order_id = 0, int $limit = 5): array {

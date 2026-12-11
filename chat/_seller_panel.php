@@ -10,8 +10,8 @@ $cafe_id = (int) $conversation['cafe_id'];
 $customer_id = (int) $conversation['customer_user_id'];
 $total_orders_here = $orderModel->countCustomerOrdersAtCafe($customer_id, $cafe_id);
 
-$active_stub = $orderModel->getActiveForConversation($conversation_id);
-$panel_order = $active_stub ? $orderModel->getWithItems((int) $active_stub['order_id']) : null;
+$active_stub = $active_order_stub ?? $orderModel->getActiveForConversation($conversation_id);
+$panel_order = $active_stub ? ($orders_by_id[(int) $active_stub['order_id']] ?? $orderModel->getWithItems((int) $active_stub['order_id'])) : null;
 $recent_paid = $orderModel->getRecentPaidForCafe($cafe_id, 4);
 $return_to = '/chat/conversation.php?id=' . (int) $conversation_id;
 ?>

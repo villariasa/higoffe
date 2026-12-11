@@ -87,7 +87,7 @@ $is_order_card = ($m['message_type'] === 'order_card' && !empty($m['order_id']))
 
         <div class="flex items-center gap-1.5 <?= $is_mine ? 'flex-row-reverse' : 'flex-row' ?>">
             <?php if ($is_order_card && !$is_deleted): ?>
-                <?php $order = $orderModel->getWithItems((int) $m['order_id']); ?>
+                <?php $oid_card = (int) $m['order_id']; $order = $orders_by_id[$oid_card] ?? $orderModel->getWithItems($oid_card); ?>
                 <?php if ($order): ?>
                     <?php include __DIR__ . '/_receipt_card.php'; ?>
                 <?php else: ?>

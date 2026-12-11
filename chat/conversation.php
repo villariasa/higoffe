@@ -112,6 +112,17 @@ if (!$is_peer) {
 $past_orders_list  = (!$is_peer && $role === 'customer') ? $orderModel->getPastForConversation($conversation_id, $active_order_stub ? (int) $active_order_stub['order_id'] : 0, 1) : [];
 $last_past_order   = $past_orders_list[0] ?? null;
 
+$batch_order_ids = [];
+if ($active_order_stub && !empty($active_order_stub['order_id'])) {
+    $batch_order_ids[] = (int) $active_order_stub['order_id'];
+}
+foreach ($messages as $msg_row) {
+    if (($msg_row['message_type'] ?? '') === 'order_card' && empty($msg_row['is_deleted']) && !empty($msg_row['order_id'])) {
+        $batch_order_ids[] = (int) $msg_row['order_id'];
+    }
+}
+$orders_by_id = !empty($batch_order_ids) ? $orderModel->getWithItemsBatch($batch_order_ids) : [];
+
 $quick_replies = [
     "Hi! What can I get started for you today?",
     "That's available — any size or add-ons?",
