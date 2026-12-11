@@ -7,9 +7,13 @@
 
     let overlay = null;
     let scroller = null;
-    let commentDrawer = null;
-    let commentInput = null;
-    let commentForm = null;
+    let mainBar = null;
+    let commentSheet = null;
+    let sheetPreview = null;
+    let sheetList = null;
+    let sheetInput = null;
+    let sheetForm = null;
+    let quickInput = null;
     let activePostId = 0;
     let globalMuted = true;
     let syncTimer = 0;
@@ -58,12 +62,44 @@
         };
     }
 
+    function extractCommentsFromCard(card) {
+        const rows = Array.from(card.querySelectorAll('.comment-list > div'));
+        return rows.map(r => {
+            const img = r.querySelector('img');
+            const avatar = img ? img.getAttribute('src') : '';
+            const p = r.querySelector('p');
+            const nameSpan = p ? p.querySelector('span.font-bold') : null;
+            const author = nameSpan ? nameSpan.textContent.trim() : 'User';
+            let text = '';
+            if (p) {
+                const clone = p.cloneNode(true);
+                const firstSpan = clone.querySelector('span.font-bold');
+                if (firstSpan) firstSpan.remove();
+                text = clone.textContent.trim();
+            }
+            return { avatar, author, text };
+        }).filter(c => c.text !== '');
+    }
+
+    function renderCommentRowHtml(c) {
+        const avatarHtml = c.avatar
+            ? `<img src="${esc(c.avatar)}" alt="" class="h-8 w-8 shrink-0 rounded-full object-cover">`
+            : `<div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">${esc((c.author || '?').charAt(0).toUpperCase())}</div>`;
+        return `<div class="flex items-start gap-3">
+            ${avatarHtml}
+            <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-white">${esc(c.author)}</p>
+                <p class="mt-0.5 break-words text-[13px] leading-snug text-white/90">${esc(c.text)}</p>
+            </div>
+        </div>`;
+    }
+
     function buildOverlay() {
         overlay = document.createElement('div');
         overlay.id = 'higoffe-post-viewer';
-        overlay.className = 'fixed inset-0 z-[120] hidden flex-col bg-black text-white select-none';
+        overlay.className = 'fixed inset-0 z-[120] hidden h-[100dvh] flex-col bg-black text-white select-none';
         overlay.innerHTML =
-            '<div class="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent px-3 py-3">' +
+            '<div id="pv-top-bar" class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent px-3 py-3">' +
             '  <button type="button" id="pv-close-btn" aria-label="Back" class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/60">' +
             '    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>' +
             '  </button>' +
@@ -73,34 +109,72 @@
             '    <svg id="pv-icon-unmuted" class="hidden h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25l4.72-4.72a.75.75 0 0 1 1.28.53v15.88a.75.75 0 0 1-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.009 9.009 0 0 1 2.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75Z"/></svg>' +
             '  </button>' +
             '</div>' +
-            '<div id="pv-scroller" class="no-scrollbar flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain"></div>' +
-            '<div id="pv-comment-drawer" class="fixed inset-x-0 bottom-16 z-40 hidden max-h-[48dvh] flex-col rounded-t-3xl border-t border-white/15 bg-neutral-900/95 backdrop-blur-md">' +
-            '  <div class="flex items-center justify-between border-b border-white/10 px-4 py-2.5">' +
-            '    <span class="text-xs font-extrabold">Comments</span>' +
-            '    <button type="button" id="pv-drawer-close" class="text-xs font-bold text-white/70 hover:text-white">Close</button>' +
-            '  </div>' +
-            '  <div id="pv-drawer-list" class="flex-1 space-y-2.5 overflow-y-auto p-4 text-xs"></div>' +
+            '<div id="pv-scroller" class="no-scrollbar min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain"></div>' +
+            '<div id="pv-main-bar" class="shrink-0 bg-black px-3 pb-3 pt-2">' +
+            '  <button type="button" id="pv-open-comments-bar" class="flex w-full items-center rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-left text-xs text-white/65 hover:bg-white/15">' +
+            '    Add comment...' +
+            '  </button>' +
             '</div>' +
-            '<form id="pv-comment-form" class="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 bg-gradient-to-t from-black via-black/85 to-transparent px-3 pb-3.5 pt-3">' +
-            '  <input type="text" id="pv-comment-input" placeholder="Add comment..." class="min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-xs text-white placeholder:text-white/60 focus:border-white/50 focus:outline-none">' +
-            '  <button type="submit" class="rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:opacity-90">Post</button>' +
-            '</form>';
+            '<div id="pv-comment-sheet" class="fixed inset-0 z-40 hidden h-[100dvh] flex-col bg-black">' +
+            '  <div id="pv-sheet-preview" class="relative shrink-0 overflow-hidden bg-black px-3 pt-2 pb-2"></div>' +
+            '  <div class="flex min-h-0 flex-1 flex-col rounded-t-3xl border-t border-white/10 bg-neutral-900">' +
+            '    <div class="flex flex-col items-center pt-2">' +
+            '      <span class="h-1 w-10 rounded-full bg-white/25"></span>' +
+            '      <div class="flex w-full items-center justify-between px-4 py-2">' +
+            '        <span class="text-sm font-extrabold text-white">Comments</span>' +
+            '        <button type="button" id="pv-sheet-close" aria-label="Close comments" class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-sm text-white/80 hover:bg-white/20">&times;</button>' +
+            '      </div>' +
+            '    </div>' +
+            '    <div id="pv-sheet-list" class="min-h-0 flex-1 space-y-4 overflow-y-auto border-t border-white/10 px-4 py-3"></div>' +
+            '    <div class="no-scrollbar flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-white/10 bg-neutral-900 px-3 py-2">' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="❤️">❤️</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="🙌">🙌</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="🔥">🔥</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="👏">👏</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😢">😢</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😍">😍</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😮">😮</button>' +
+            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😂">😂</button>' +
+            '    </div>' +
+            '    <form id="pv-sheet-form" class="flex shrink-0 items-center gap-2 bg-neutral-950 px-3 py-2.5">' +
+            '      <input type="text" id="pv-sheet-input" placeholder="Add a comment..." class="min-w-0 flex-1 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs text-white placeholder:text-white/55 focus:border-white/40 focus:outline-none">' +
+            '      <button type="submit" class="rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:opacity-90">Post</button>' +
+            '    </form>' +
+            '  </div>' +
+            '</div>';
 
         document.body.appendChild(overlay);
         scroller = overlay.querySelector('#pv-scroller');
-        commentDrawer = overlay.querySelector('#pv-comment-drawer');
-        commentInput = overlay.querySelector('#pv-comment-input');
-        commentForm = overlay.querySelector('#pv-comment-form');
+        mainBar = overlay.querySelector('#pv-main-bar');
+        commentSheet = overlay.querySelector('#pv-comment-sheet');
+        sheetPreview = overlay.querySelector('#pv-sheet-preview');
+        sheetList = overlay.querySelector('#pv-sheet-list');
+        sheetInput = overlay.querySelector('#pv-sheet-input');
+        sheetForm = overlay.querySelector('#pv-sheet-form');
+        quickInput = overlay.querySelector('#pv-open-comments-bar');
 
         overlay.querySelector('#pv-close-btn').addEventListener('click', closeViewer);
-        overlay.querySelector('#pv-drawer-close').addEventListener('click', function () {
-            commentDrawer.classList.add('hidden');
-            commentDrawer.classList.remove('flex');
+        overlay.querySelector('#pv-sheet-close').addEventListener('click', closeCommentsSheet);
+        quickInput.addEventListener('click', () => {
+            if (activePostId) openCommentsFor(activePostId);
         });
+
         overlay.querySelector('#pv-mute-btn').addEventListener('click', function () {
             globalMuted = !globalMuted;
             syncMuteUI();
-            scroller.querySelectorAll('video').forEach(v => { v.muted = globalMuted; });
+            overlay.querySelectorAll('video').forEach(v => { v.muted = globalMuted; });
+        });
+
+        commentSheet.addEventListener('click', function (e) {
+            const emojiBtn = e.target.closest('.pv-emoji-btn');
+            if (emojiBtn) {
+                sheetInput.value = (sheetInput.value ? sheetInput.value + ' ' : '') + emojiBtn.dataset.emoji;
+                sheetInput.focus();
+                return;
+            }
+            if (e.target.closest('#pv-sheet-preview-close')) {
+                closeCommentsSheet();
+            }
         });
 
         scroller.addEventListener('scroll', function () {
@@ -147,11 +221,11 @@
             }
         });
 
-        commentForm.addEventListener('submit', async function (e) {
+        sheetForm.addEventListener('submit', async function (e) {
             e.preventDefault();
-            const text = commentInput.value.trim();
+            const text = sheetInput.value.trim();
             if (!text || !activePostId) return;
-            const btn = commentForm.querySelector('button[type="submit"]');
+            const btn = sheetForm.querySelector('button[type="submit"]');
             if (btn) btn.disabled = true;
             try {
                 const res = await fetch('/feed/comment.php', {
@@ -161,7 +235,8 @@
                 });
                 const data = await res.json();
                 if (!res.ok || !data.success) throw new Error('Comment failed');
-                commentInput.value = '';
+                sheetInput.value = '';
+
                 const slide = scroller.querySelector('.pv-slide[data-post-id="' + activePostId + '"]');
                 if (slide) {
                     const cntEl = slide.querySelector('.pv-comment-count');
@@ -175,12 +250,22 @@
                     if (cardList) {
                         const row = document.createElement('div');
                         row.className = 'flex items-start gap-2';
-                        row.innerHTML = `<div class="w-6 h-6 shrink-0 rounded-full bg-accent/15 flex items-center justify-center text-[11px] font-bold text-accent">${esc((data.commenter_name || '?').charAt(0).toUpperCase())}</div><p class="rounded-xl bg-surface2 px-3 py-1.5 text-xs text-ink"><span class="font-bold">${esc(data.commenter_name || 'You')} </span>${esc(text)}</p>`;
+                        const avatarPart = data.commenter_avatar_url
+                            ? `<img src="${esc(data.commenter_avatar_url)}" loading="lazy" decoding="async" class="w-6 h-6 shrink-0 rounded-full object-cover">`
+                            : `<div class="w-6 h-6 shrink-0 rounded-full bg-accent/15 flex items-center justify-center text-[11px] font-bold text-accent">${esc((data.commenter_name || '?').charAt(0).toUpperCase())}</div>`;
+                        row.innerHTML = `${avatarPart}<p class="rounded-xl bg-surface2 px-3 py-1.5 text-xs text-ink"><span class="font-bold">${esc(data.commenter_name || 'You')}</span> ${esc(text)}</p>`;
                         cardList.appendChild(row);
                     }
                 }
-                if (!commentDrawer.classList.contains('hidden')) openCommentsFor(activePostId);
-                window.higoffeToast && window.higoffeToast('Comment posted', 'success');
+
+                const emptyMsg = sheetList.querySelector('.pv-empty-comments');
+                if (emptyMsg) emptyMsg.remove();
+                sheetList.insertAdjacentHTML('beforeend', renderCommentRowHtml({
+                    avatar: data.commenter_avatar_url || '',
+                    author: data.commenter_name || 'You',
+                    text: text
+                }));
+                sheetList.scrollTop = sheetList.scrollHeight;
             } catch (err) {
                 window.higoffeToast && window.higoffeToast('Could not post comment.', 'error');
             } finally {
@@ -189,7 +274,10 @@
         });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && overlay && !overlay.classList.contains('hidden')) {
+            if (e.key !== 'Escape' || !overlay || overlay.classList.contains('hidden')) return;
+            if (!commentSheet.classList.contains('hidden')) {
+                closeCommentsSheet();
+            } else {
                 closeViewer();
             }
         });
@@ -203,17 +291,44 @@
 
     function openCommentsFor(postId) {
         const card = document.querySelector('.feed-post-card[data-post-id="' + postId + '"]');
-        const listEl = overlay.querySelector('#pv-drawer-list');
-        if (!card || !listEl) return;
-        const rows = Array.from(card.querySelectorAll('.comment-list > div'));
-        if (!rows.length) {
-            listEl.innerHTML = '<p class="py-4 text-center text-white/60">No comments yet. Be the first!</p>';
+        if (!card) return;
+        const p = extractPostData(card);
+
+        // Compact top preview (Instagram-style docked post above comments sheet)
+        let previewMedia = '';
+        if (p.videoSrc) {
+            previewMedia = `<video src="${esc(p.videoSrc)}" playsinline loop autoplay ${globalMuted ? 'muted' : ''} class="mx-auto max-h-[26dvh] w-full rounded-2xl bg-neutral-950 object-contain"></video>`;
+        } else if (p.imgs.length) {
+            previewMedia = `<img src="${esc(p.imgs[0])}" alt="" class="mx-auto max-h-[26dvh] w-full rounded-2xl bg-neutral-950 object-contain">`;
         } else {
-            listEl.innerHTML = rows.map(r => '<div class="rounded-xl bg-white/10 px-3 py-2 text-white/90">' + esc(r.textContent.trim()) + '</div>').join('');
+            previewMedia = `<div class="rounded-2xl bg-neutral-900 px-4 py-4 text-center text-xs text-white/85">${esc(p.caption || p.authorName)}</div>`;
         }
-        commentDrawer.classList.remove('hidden');
-        commentDrawer.classList.add('flex');
-        commentInput.focus();
+        sheetPreview.innerHTML = previewMedia +
+            `<button type="button" id="pv-sheet-preview-close" aria-label="Back to post" class="absolute left-5 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/80">` +
+            `  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>` +
+            `</button>`;
+
+        // Pause background scroller video while sheet preview plays
+        scroller.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause(); });
+
+        const comments = extractCommentsFromCard(card);
+        if (!comments.length) {
+            sheetList.innerHTML = '<p class="pv-empty-comments py-8 text-center text-xs text-white/50">No comments yet. Start the conversation!</p>';
+        } else {
+            sheetList.innerHTML = comments.map(renderCommentRowHtml).join('');
+        }
+
+        commentSheet.classList.remove('hidden');
+        commentSheet.classList.add('flex');
+        sheetInput.focus();
+    }
+
+    function closeCommentsSheet() {
+        if (!commentSheet) return;
+        sheetPreview.innerHTML = '';
+        commentSheet.classList.add('hidden');
+        commentSheet.classList.remove('flex');
+        syncActiveSlide();
     }
 
     async function toggleLike(postId, slide) {
@@ -341,12 +456,12 @@
             : `<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">${esc(p.authorName.charAt(0).toUpperCase())}</div>`;
 
         const slide = document.createElement('section');
-        slide.className = 'pv-slide relative flex h-[100dvh] w-full snap-start snap-always items-center justify-center overflow-hidden bg-black';
+        slide.className = 'pv-slide relative flex h-full w-full snap-start snap-always items-center justify-center overflow-hidden bg-black';
         slide.dataset.postId = String(p.postId);
         slide.innerHTML = `
             <div class="flex h-full w-full items-center justify-center">${mediaHtml}</div>
-            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
-            <div class="absolute bottom-24 right-3 z-20 flex flex-col items-center gap-5">
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
+            <div class="absolute bottom-6 right-3 z-20 flex flex-col items-center gap-5">
                 <button type="button" class="pv-like-btn flex flex-col items-center gap-1" data-liked="${p.liked ? '1' : '0'}">
                     <svg class="h-7 w-7 drop-shadow ${p.liked ? 'text-rose-500' : 'text-white'}" fill="${p.liked ? 'currentColor' : 'none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                     <span class="pv-like-count text-[11px] font-bold drop-shadow">${p.likeCount}</span>
@@ -362,7 +477,7 @@
                     <svg class="h-7 w-7 drop-shadow ${p.saved ? 'text-amber-400' : 'text-white'}" fill="${p.saved ? 'currentColor' : 'none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
                 </button>
             </div>
-            <div class="absolute bottom-20 left-4 right-16 z-20 space-y-2">
+            <div class="absolute bottom-5 left-4 right-16 z-20 space-y-2">
                 <a href="${esc(p.authorUrl)}" class="inline-flex items-center gap-2.5">
                     ${avatarHtml}
                     <span class="text-sm font-extrabold drop-shadow">${esc(p.authorName)}</span>
@@ -377,7 +492,6 @@
         if (!cards.length) return;
         if (!overlay) buildOverlay();
 
-        // Pause any feed background videos before entering full-screen viewer.
         document.querySelectorAll('.feed-post-card .sip-video').forEach(v => {
             if (!v.paused) v.pause();
         });
@@ -392,8 +506,8 @@
             scroller.appendChild(buildSlide(p));
         });
 
-        commentDrawer.classList.add('hidden');
-        commentDrawer.classList.remove('flex');
+        commentSheet.classList.add('hidden');
+        commentSheet.classList.remove('flex');
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
         document.body.style.overflow = 'hidden';
@@ -408,6 +522,7 @@
 
     function closeViewer() {
         if (!overlay) return;
+        closeCommentsSheet();
         scroller.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause(); });
         overlay.classList.add('hidden');
         overlay.classList.remove('flex');
