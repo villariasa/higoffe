@@ -10,9 +10,13 @@
         pill.classList.add('hidden');
         panel.classList.remove('hidden');
         panel.classList.add('flex');
+        panel.style.opacity = '0';
+        panel.style.transform = 'translateY(12px) scale(0.96)';
         requestAnimationFrame(function () {
-            panel.classList.remove('opacity-0', 'translate-y-3', 'scale-95');
-            panel.classList.add('opacity-100', 'translate-y-0', 'scale-100');
+            requestAnimationFrame(function () {
+                panel.style.opacity = '1';
+                panel.style.transform = 'translateY(0) scale(1)';
+            });
         });
 
         if (!loaded) {
@@ -38,13 +42,13 @@
         const pill = document.getElementById('mini-messenger-pill');
         const panel = document.getElementById('mini-messenger-panel');
         if (!pill || !panel) return;
-        panel.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
-        panel.classList.add('opacity-0', 'translate-y-3', 'scale-95');
+        panel.style.opacity = '0';
+        panel.style.transform = 'translateY(12px) scale(0.96)';
         setTimeout(function () {
             panel.classList.add('hidden');
             panel.classList.remove('flex');
             pill.classList.remove('hidden');
-        }, 190);
+        }, 180);
     }
 
     document.addEventListener('click', function (e) {

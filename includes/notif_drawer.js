@@ -42,7 +42,8 @@
     function buildPanel() {
         panel = document.createElement('div');
         panel.id = 'higoffe-notif-panel';
-        panel.className = 'fixed right-3 top-16 z-[105] hidden w-[92vw] max-w-sm origin-top-right overflow-hidden rounded-2xl border border-line bg-surface text-ink opacity-0 -translate-y-2 scale-95 shadow-2xl transition-all duration-200 ease-out lg:right-5';
+        panel.style.cssText = 'opacity:0;transform:translateY(-8px) scale(0.96);transition:opacity 180ms ease-out,transform 180ms ease-out;';
+        panel.className = 'fixed right-3 top-16 z-[105] hidden w-[92vw] max-w-sm origin-top-right overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl lg:right-5';
         panel.innerHTML =
             '<div class="flex items-center justify-between border-b border-stone-100 px-4 py-3">' +
             '  <p class="text-sm font-bold text-stone-900">Notifications</p>' +
@@ -82,9 +83,13 @@
     function open() {
         if (!panel) buildPanel();
         panel.classList.remove('hidden');
+        panel.style.opacity = '0';
+        panel.style.transform = 'translateY(-8px) scale(0.96)';
         requestAnimationFrame(function () {
-            panel.classList.remove('opacity-0', '-translate-y-2', 'scale-95');
-            panel.classList.add('opacity-100', 'translate-y-0', 'scale-100');
+            requestAnimationFrame(function () {
+                panel.style.opacity = '1';
+                panel.style.transform = 'translateY(0) scale(1)';
+            });
         });
         document.querySelectorAll('[data-tour="notif-bell"] span.absolute').forEach(function (badge) { badge.remove(); });
         if (!loaded) {
@@ -98,13 +103,13 @@
 
     function close() {
         if (!panel || panel.classList.contains('hidden')) return;
-        panel.classList.remove('opacity-100', 'translate-y-0', 'scale-100');
-        panel.classList.add('opacity-0', '-translate-y-2', 'scale-95');
+        panel.style.opacity = '0';
+        panel.style.transform = 'translateY(-8px) scale(0.96)';
         setTimeout(function () {
-            if (panel && panel.classList.contains('opacity-0')) {
+            if (panel && panel.style.opacity === '0') {
                 panel.classList.add('hidden');
             }
-        }, 190);
+        }, 180);
     }
 
     function wire() {
