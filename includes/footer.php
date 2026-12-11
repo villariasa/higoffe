@@ -128,6 +128,7 @@
     document.addEventListener('turbo:load', scheduleSync);
 
     document.addEventListener('click', function (e) {
+        if (e.target.closest('#higoffe-post-viewer')) return;
         const muteBtn = e.target.closest('.sip-mute-btn');
         if (muteBtn) {
             const wrap = muteBtn.closest('.sip-media-wrap');
@@ -145,7 +146,7 @@
             return;
         }
         const video = e.target.closest('.sip-video');
-        if (video) {
+        if (video && !video.closest('.feed-post-card')) {
             if (video.paused) {
                 const p = video.play();
                 if (p && typeof p.catch === 'function') p.catch(function () {});
@@ -163,5 +164,6 @@
     }
 })();
 </script>
+<script src="/includes/post_viewer.js" defer></script>
 </body>
 </html>
