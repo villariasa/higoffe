@@ -93,6 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="grid grid-cols-2 gap-2">
                         <form method="post" action="/chat/start.php">
                             <input type="hidden" name="cafe_id" value="<?= (int) $product['cafe_id'] ?>">
+                            <input type="hidden" name="product_id" value="<?= $product_id ?>">
                             <button type="submit" class="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface2 px-3 py-2.5 text-xs font-bold text-ink transition hover:border-accent hover:text-accent">
                                 <?php icon('chat-bubble', 'w-4 h-4 shrink-0'); ?>
                                 <span>Ask in chat</span>

@@ -160,11 +160,11 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Profile Header Card + Integrated Page Tabs -->
-    <div class="mt-3 overflow-hidden rounded-2xl border border-line bg-surface lg:rounded-3xl">
+    <div class="mt-3 rounded-2xl border border-line bg-surface lg:rounded-3xl">
         <div class="p-4 sm:p-5 lg:px-6 lg:pt-5 lg:pb-4">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div class="flex items-start gap-3.5 sm:gap-4 min-w-0">
-                    <div class="-mt-10 h-16 w-16 shrink-0 overflow-hidden rounded-full border-4 border-surface bg-surface2 shadow-md sm:-mt-12 sm:h-20 sm:w-20 lg:-mt-14 lg:h-24 lg:w-24">
+                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-line bg-surface2 shadow-sm sm:-mt-12 sm:h-20 sm:w-20 sm:border-4 sm:border-surface sm:shadow-md lg:-mt-14 lg:h-24 lg:w-24">
                         <?php if (!empty($cafe['logo_url'])): ?>
                             <img src="<?= htmlspecialchars(Uploads::mediaUrl($cafe['logo_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
                         <?php else: ?>
@@ -200,31 +200,31 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                 <!-- Actions -->
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="flex items-center gap-2 shrink-0">
                     <?php if ($is_customer): ?>
                         <form method="post" action="/chat/start.php" class="flex-1 sm:flex-initial">
                             <input type="hidden" name="cafe_id" value="<?= $cafe_id ?>">
                             <button type="submit"
-                                    class="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition">
-                                <?php icon('chat-bubble', 'w-4 h-4'); ?>
+                                    class="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition">
+                                <?php icon('chat-bubble', 'w-4 h-4 shrink-0'); ?>
                                 <span>Chat &amp; Order</span>
                             </button>
                         </form>
                         <form method="post" class="flex-1 sm:flex-initial">
                             <input type="hidden" name="action" value="toggle_follow">
                             <button type="submit"
-                                    class="w-full sm:w-auto rounded-full px-5 py-2.5 text-xs font-bold transition <?= $is_following ? 'border border-line bg-surface2 text-ink hover:border-accent' : 'border border-accent text-accent hover:bg-accent/10' ?>">
+                                    class="w-full sm:w-auto whitespace-nowrap rounded-full px-4 py-2.5 text-xs font-bold transition <?= $is_following ? 'border border-line bg-surface2 text-ink hover:border-accent' : 'border border-accent text-accent hover:bg-accent/10' ?>">
                                 <?= $is_following ? 'Following' : 'Follow' ?>
                             </button>
                         </form>
                     <?php endif; ?>
-                    <form method="post" action="/reports/submit.php" class="report-form">
+                    <form method="post" action="/reports/submit.php" class="report-form shrink-0">
                         <input type="hidden" name="target_type" value="cafe">
                         <input type="hidden" name="target_id" value="<?= $cafe_id ?>">
                         <input type="hidden" name="return_to" value="/cafes/view.php?id=<?= $cafe_id ?>">
                         <input type="hidden" name="reason" class="reason-input">
                         <button type="submit" title="Report café"
-                                class="rounded-full border border-line px-3 py-2.5 text-[11px] font-semibold text-muted hover:border-red-400 hover:text-red-500">
+                                class="whitespace-nowrap rounded-full border border-line px-3 py-2.5 text-[11px] font-semibold text-muted hover:border-red-400 hover:text-red-500">
                             Report
                         </button>
                     </form>
@@ -232,8 +232,8 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <!-- Facebook-Style Page Tabs -->
-        <div class="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-line px-4 lg:px-6" role="tablist">
+        <!-- Page Tabs -->
+        <div class="no-scrollbar flex items-center justify-between gap-1 overflow-x-auto border-t border-line px-3 sm:justify-start sm:px-4 lg:px-6" role="tablist">
             <?php
             $pageTabs = [
                 'posts'   => 'Posts (' . count($posts) . ')',
