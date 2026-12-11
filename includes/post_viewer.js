@@ -13,6 +13,8 @@
     let activePostId = 0;
     let globalMuted = true;
     let syncTimer = 0;
+    let loadingMore = false;
+    let seenPostIds = new Set();
 
     function esc(s) {
         return String(s ?? '').replace(/[&<>"']/g, function (c) {
@@ -280,6 +282,24 @@
         }
     }
 
+    async function maybeLoadMore() {
+        if (loadingMore || typeof window.higoffeLoadMoreFeed !== 'function') return;
+        const loadBtn = document.getElementById('feed-load-more-btn');
+        if (loadBtn && loadBtn.textContent.trim() === 'No more posts') return;
+        loadingMore = true;
+        try {
+            await window.higoffeLoadMoreFeed();
+            document.querySelectorAll('.feed-post-card').forEach(card => {
+                const pid = Number(card.dataset.postId || 0);
+                if (!pid || seenPostIds.has(pid)) return;
+                seenPostIds.add(pid);
+                scroller.appendChild(buildSlide(extractPostData(card)));
+            });
+        } finally {
+            loadingMore = false;
+        }
+    }
+
     function syncActiveSlide() {
         if (!scroller) return;
         const vh = scroller.clientHeight || window.innerHeight;
@@ -297,6 +317,9 @@
                 v.pause();
             }
         });
+        if (slides.length > 0 && idx >= slides.length - 3) {
+            maybeLoadMore();
+        }
     }
 
     function buildSlide(p) {
@@ -360,9 +383,11 @@
         });
 
         scroller.innerHTML = '';
+        seenPostIds = new Set();
         let targetIdx = 0;
         cards.forEach((card, i) => {
             const p = extractPostData(card);
+            if (p.postId) seenPostIds.add(p.postId);
             if (p.postId === postId) targetIdx = i;
             scroller.appendChild(buildSlide(p));
         });

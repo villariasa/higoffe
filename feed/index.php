@@ -282,6 +282,7 @@ require_once __DIR__ . '/../includes/header.php';
             if (loadMoreBtn && loadMoreBtn.textContent !== 'No more posts') loadMoreBtn.disabled = false;
         }
     }
+    window.higoffeLoadMoreFeed = () => fetchFeed({ append: true });
 
     // Tab switching
     document.querySelectorAll('.feed-tab-btn').forEach(btn => {
