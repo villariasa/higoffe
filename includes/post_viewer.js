@@ -243,6 +243,17 @@
                 e.target.closest('.pv-caption').classList.toggle('line-clamp-2');
                 return;
             }
+            const prevBtn = e.target.closest('.pv-carousel-prev');
+            const nextBtn = e.target.closest('.pv-carousel-next');
+            if (prevBtn || nextBtn) {
+                const car = (prevBtn || nextBtn).closest('.pv-carousel');
+                const track = car?.querySelector('.pv-carousel-track');
+                if (track) {
+                    const step = track.clientWidth || window.innerWidth;
+                    track.scrollBy({ left: prevBtn ? -step : step, behavior: 'smooth' });
+                }
+                return;
+            }
             const vid = e.target.closest('.pv-video');
             if (vid) {
                 if (vid.paused) vid.play().catch(() => {});
@@ -466,6 +477,23 @@
         }
     }
 
+    function syncCarouselUI(car) {
+        const track = car.querySelector('.pv-carousel-track');
+        if (!track) return;
+        const w = track.clientWidth || 1;
+        const total = track.children.length;
+        const idx = Math.max(0, Math.min(total - 1, Math.round(track.scrollLeft / w)));
+        const counter = car.querySelector('.pv-carousel-counter');
+        if (counter) counter.textContent = (idx + 1) + ' / ' + total;
+        car.querySelectorAll('.pv-carousel-dot').forEach((d, i) => {
+            d.className = 'pv-carousel-dot h-1.5 rounded-full transition-all ' + (i === idx ? 'w-4 bg-white' : 'w-1.5 bg-white/40');
+        });
+        const prev = car.querySelector('.pv-carousel-prev');
+        const next = car.querySelector('.pv-carousel-next');
+        if (prev) prev.classList.toggle('hidden', idx <= 0);
+        if (next) next.classList.toggle('hidden', idx >= total - 1);
+    }
+
     function buildSlide(p) {
         let mediaHtml = '';
         if (p.videoSrc) {
@@ -473,8 +501,23 @@
         } else if (p.imgs.length === 1) {
             mediaHtml = `<img src="${esc(p.imgs[0])}" alt="" class="max-h-full w-full object-contain">`;
         } else if (p.imgs.length > 1) {
-            mediaHtml = `<div class="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto">` +
+            const total = p.imgs.length;
+            const dots = p.imgs.map((_, i) =>
+                `<span class="pv-carousel-dot h-1.5 rounded-full transition-all ${i === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/40'}"></span>`
+            ).join('');
+            mediaHtml =
+                `<div class="pv-carousel relative flex h-full w-full items-center justify-center">` +
+                `  <div class="pv-carousel-track no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto">` +
                 p.imgs.map(src => `<img src="${esc(src)}" alt="" class="h-full w-full shrink-0 snap-center object-contain">`).join('') +
+                `  </div>` +
+                `  <span class="pv-carousel-counter pointer-events-none absolute right-4 top-16 z-20 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">1 / ${total}</span>` +
+                `  <button type="button" aria-label="Previous image" class="pv-carousel-prev hidden absolute left-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/80">` +
+                `    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>` +
+                `  </button>` +
+                `  <button type="button" aria-label="Next image" class="pv-carousel-next absolute right-3 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition hover:bg-black/80">` +
+                `    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg>` +
+                `  </button>` +
+                `  <div class="pointer-events-none absolute bottom-24 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 backdrop-blur-sm">${dots}</div>` +
                 `</div>`;
         } else {
             mediaHtml = `<div class="max-w-md px-6 text-center text-base font-medium leading-relaxed text-white/90">${esc(p.caption || 'Higoffe post')}</div>`;
@@ -522,10 +565,15 @@
                 </a>
                 ${p.caption ? `<p class="pv-caption line-clamp-2 cursor-pointer text-xs leading-relaxed text-white/95 drop-shadow">${esc(p.caption)}</p>` : ''}
             </div>`;
+        const car = slide.querySelector('.pv-carousel');
+        const track = car?.querySelector('.pv-carousel-track');
+        if (car && track) {
+            track.addEventListener('scroll', () => syncCarouselUI(car), { passive: true });
+        }
         return slide;
     }
 
-    function openAtPost(postId) {
+    function openAtPost(postId, initialImgIdx = 0) {
         const cards = Array.from(document.querySelectorAll('.feed-post-card'));
         if (!cards.length) return;
         if (!overlay) buildOverlay();
@@ -537,11 +585,16 @@
         scroller.innerHTML = '';
         seenPostIds = new Set();
         let targetIdx = 0;
+        let targetSlide = null;
         cards.forEach((card, i) => {
             const p = extractPostData(card);
             if (p.postId) seenPostIds.add(p.postId);
-            if (p.postId === postId) targetIdx = i;
-            scroller.appendChild(buildSlide(p));
+            const slide = buildSlide(p);
+            if (p.postId === postId) {
+                targetIdx = i;
+                targetSlide = slide;
+            }
+            scroller.appendChild(slide);
         });
 
         commentSheet.classList.add('hidden');
@@ -555,6 +608,14 @@
         requestAnimationFrame(function () {
             const vh = scroller.clientHeight || window.innerHeight;
             scroller.scrollTop = targetIdx * vh;
+            if (targetSlide && initialImgIdx > 0) {
+                const car = targetSlide.querySelector('.pv-carousel');
+                const track = car?.querySelector('.pv-carousel-track');
+                if (car && track) {
+                    track.scrollLeft = initialImgIdx * (track.clientWidth || window.innerWidth);
+                    syncCarouselUI(car);
+                }
+            }
             syncActiveSlide();
         });
     }
@@ -580,6 +641,8 @@
         if (!media) return;
         e.preventDefault();
         e.stopPropagation();
-        openAtPost(Number(card.dataset.postId || 0));
+        const cardImgs = Array.from(card.querySelectorAll('.lightbox-img'));
+        const imgIdx = Math.max(0, cardImgs.indexOf(media));
+        openAtPost(Number(card.dataset.postId || 0), imgIdx);
     }, true);
 })();
