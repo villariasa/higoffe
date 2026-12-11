@@ -203,7 +203,7 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- Back to top -->
 <button type="button" id="feed-back-to-top"
         aria-label="Back to top & refresh"
-        class="fixed bottom-24 right-4 z-40 hidden h-11 w-11 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:scale-105 lg:bottom-6 lg:right-6">
+        class="fixed bottom-24 right-4 z-40 hidden h-11 w-11 items-center justify-center rounded-full bg-accent text-white shadow-lg transition hover:scale-105 lg:bottom-20 lg:right-5">
     &uarr;
 </button>
 

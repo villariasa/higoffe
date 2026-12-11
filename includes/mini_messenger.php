@@ -8,13 +8,12 @@ if (strpos($cur_script, '/chat/') === 0) {
 $mini_unread = $unread_messages ?? 0;
 ?>
 <div id="mini-messenger-root" class="fixed bottom-4 right-5 z-40 hidden lg:block">
-    <!-- Collapsed Pill -->
-    <button type="button" id="mini-messenger-pill"
-            class="flex items-center gap-2.5 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink shadow-lg transition hover:border-accent">
-        <?php icon('chat-bubble', 'w-5 h-5 text-accent'); ?>
-        <span>Messages</span>
+    <!-- Collapsed Icon Button -->
+    <button type="button" id="mini-messenger-pill" aria-label="Messages" title="Messages"
+            class="relative flex h-12 w-12 items-center justify-center rounded-full border border-line bg-surface text-accent shadow-lg transition hover:scale-105 hover:border-accent">
+        <?php icon('chat-bubble', 'w-6 h-6'); ?>
         <?php if ($mini_unread > 0): ?>
-            <span id="mini-messenger-badge" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-white"><?= $mini_unread > 99 ? '99+' : $mini_unread ?></span>
+            <span id="mini-messenger-badge" class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white"><?= $mini_unread > 99 ? '99+' : $mini_unread ?></span>
         <?php endif; ?>
     </button>
 

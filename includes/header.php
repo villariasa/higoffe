@@ -42,21 +42,19 @@ $is_app_user = $current_role === 'customer' || $current_role === 'seller';
 // Desktop left-sidebar navigation (role-aware, kept clean & minimal)
 if ($current_role === 'customer') {
     $desktop_nav = [
-        ['label' => 'Home',          'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'home',             'tour' => 'home'],
-        ['label' => 'Explore',       'href' => '/cafes/discover.php',          'match' => '/cafes/',               'icon' => 'magnifying-glass', 'tour' => 'explore'],
-        ['label' => 'Messages',      'href' => '/chat/inbox.php',              'match' => '/chat/',                'icon' => 'chat-bubble',      'tour' => 'inbox',   'badge' => 'messages'],
-        ['label' => 'Notifications', 'href' => '/notifications.php',           'match' => '/notifications.php',    'icon' => 'bell',             'tour' => 'notif',   'badge' => 'notifications'],
-        ['label' => 'Orders',        'href' => '/orders/customer_history.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
-        ['label' => 'Profile',       'href' => '/profile/view.php',            'match' => '/profile/',             'icon' => 'user-circle',      'tour' => 'profile'],
+        ['label' => 'Home',     'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'home',             'tour' => 'home'],
+        ['label' => 'Explore',  'href' => '/cafes/discover.php',          'match' => '/cafes/',               'icon' => 'magnifying-glass', 'tour' => 'explore'],
+        ['label' => 'Messages', 'href' => '/chat/inbox.php',              'match' => '/chat/',                'icon' => 'chat-bubble',      'tour' => 'inbox', 'badge' => 'messages'],
+        ['label' => 'Orders',   'href' => '/orders/customer_history.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
+        ['label' => 'Profile',  'href' => '/profile/view.php',            'match' => '/profile/',             'icon' => 'user-circle',      'tour' => 'profile'],
     ];
 } elseif ($current_role === 'seller') {
     $desktop_nav = [
-        ['label' => 'Home',          'href' => '/queue/index.php',             'match' => '/queue/',               'icon' => 'home',             'tour' => 'home'],
-        ['label' => 'Feed',          'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'storefront',       'tour' => 'feed'],
-        ['label' => 'Menu',          'href' => '/menu/index.php',              'match' => '/menu/',                'icon' => 'queue-list',       'tour' => 'menu'],
-        ['label' => 'Orders',        'href' => '/orders/seller_dashboard.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
-        ['label' => 'Notifications', 'href' => '/notifications.php',           'match' => '/notifications.php',    'icon' => 'bell',             'tour' => 'notif',   'badge' => 'notifications'],
-        ['label' => 'Profile',       'href' => '/profile/view.php',            'match' => '/profile/',             'icon' => 'user-circle',      'tour' => 'profile'],
+        ['label' => 'Home',    'href' => '/queue/index.php',             'match' => '/queue/',        'icon' => 'home',       'tour' => 'home'],
+        ['label' => 'Feed',    'href' => '/feed/index.php',              'match' => '/feed/index.php','icon' => 'storefront', 'tour' => 'feed'],
+        ['label' => 'Menu',    'href' => '/menu/index.php',              'match' => '/menu/',         'icon' => 'queue-list', 'tour' => 'menu'],
+        ['label' => 'Orders',  'href' => '/orders/seller_dashboard.php', 'match' => '/orders/',       'icon' => 'receipt',    'tour' => 'orders'],
+        ['label' => 'Profile', 'href' => '/profile/view.php',            'match' => '/profile/',      'icon' => 'user-circle','tour' => 'profile'],
     ];
 } else {
     $desktop_nav = [];
@@ -245,7 +243,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 </head>
 <body class="bg-cream text-ink antialiased"<?= !empty($wants_location) ? ' data-wants-location="1"' : '' ?>>
 
-<div class="relative mx-auto min-h-screen w-full bg-cream <?= ($is_admin || $is_app_user) ? 'max-w-none lg:grid lg:grid-cols-[248px_minmax(0,1fr)]' : ($full_width ? 'max-w-none shadow-none' : 'max-w-md shadow-xl') ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
+<div id="app-shell-grid" class="relative mx-auto min-h-screen w-full bg-cream <?= ($is_admin || $is_app_user) ? 'max-w-none lg:grid lg:grid-cols-[248px_minmax(0,1fr)]' : ($full_width ? 'max-w-none shadow-none' : 'max-w-md shadow-xl') ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
 
 <?php if ($is_admin): ?>
     <!-- Admin sidebar (desktop) -->
@@ -307,13 +305,17 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 <?php else: ?>
 
 <?php if ($is_app_user): ?>
-    <!-- Desktop Left Sidebar (minimal social layout) -->
-    <aside class="sticky top-0 hidden h-screen flex-col border-r border-line bg-surface px-3.5 py-5 lg:flex">
+    <!-- Desktop Left Sidebar (minimal social layout, collapsible) -->
+    <aside id="desktop-sidebar" class="sticky top-0 hidden h-screen flex-col border-r border-line bg-surface px-3.5 py-5 lg:flex">
         <div class="flex items-center justify-between px-2">
             <a href="/index.php" class="flex items-center">
                 <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-7 w-auto dark:hidden">
                 <img src="/assets/images/logo-nav-light.png" alt="Higoffe" class="hidden h-7 w-auto dark:block">
             </a>
+            <button type="button" id="sidebar-hide-btn" title="Hide sidebar" aria-label="Hide sidebar"
+                    class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-surface2 hover:text-ink">
+                <?php icon('chevron-left', 'w-4 h-4'); ?>
+            </button>
         </div>
 
         <nav class="mt-6 flex flex-1 flex-col gap-1">
@@ -388,6 +390,53 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
             </div>
         </div>
     </aside>
+
+    <!-- Desktop floating Show Sidebar button (visible when sidebar is hidden) -->
+    <button type="button" id="sidebar-show-btn" title="Show sidebar" aria-label="Show sidebar"
+            class="fixed left-4 top-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md transition hover:border-accent hover:text-accent">
+        <?php icon('chevron-right', 'w-4 h-4'); ?>
+    </button>
+
+    <!-- Desktop Top-Right Floating Notification Bell -->
+    <?php if (strpos($current_path, '/chat/') !== 0): ?>
+        <a href="/notifications.php" aria-label="Notifications" data-tour="notif-bell"
+           class="fixed right-5 top-4 z-40 hidden h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md transition hover:border-accent hover:text-accent lg:flex <?= strpos($current_path, '/notifications.php') === 0 ? 'ring-2 ring-accent text-accent' : '' ?>">
+            <?php icon('bell', 'w-5 h-5'); ?>
+            <?php if ($unread_notifications > 0): ?>
+                <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white"><?= $unread_notifications > 99 ? '99+' : $unread_notifications ?></span>
+            <?php endif; ?>
+        </a>
+    <?php endif; ?>
+
+    <script>
+    (function () {
+        var key = 'higoffe_sidebar_hidden';
+        function applySidebarState() {
+            var shell = document.getElementById('app-shell-grid');
+            var aside = document.getElementById('desktop-sidebar');
+            var showBtn = document.getElementById('sidebar-show-btn');
+            if (!shell || !aside || !showBtn) return;
+            var hidden = false;
+            try { hidden = localStorage.getItem(key) === '1'; } catch (e) {}
+            aside.classList.toggle('lg:flex', !hidden);
+            shell.classList.toggle('lg:grid-cols-[248px_minmax(0,1fr)]', !hidden);
+            shell.classList.toggle('lg:grid-cols-[minmax(0,1fr)]', hidden);
+            showBtn.classList.toggle('lg:flex', hidden);
+        }
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('#sidebar-hide-btn')) {
+                try { localStorage.setItem(key, '1'); } catch (err) {}
+                applySidebarState();
+            } else if (e.target.closest('#sidebar-show-btn')) {
+                try { localStorage.setItem(key, '0'); } catch (err) {}
+                applySidebarState();
+            }
+        });
+        applySidebarState();
+        document.addEventListener('DOMContentLoaded', applySidebarState);
+        document.addEventListener('turbo:load', applySidebarState);
+    })();
+    </script>
 <?php endif; ?>
 
 <div class="min-w-0 <?= ($is_app_user && empty($hide_bottom_nav)) ? 'lg:pb-10' : '' ?>">
