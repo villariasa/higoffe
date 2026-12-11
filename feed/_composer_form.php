@@ -47,7 +47,7 @@ $brew_prompts = [
               class="w-full rounded-2xl border border-line bg-surface2 p-3.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"></textarea>
 
     <?php if (!empty($tag_product)): ?>
-        <input type="hidden" name="product_id" value="<?= (int) $tag_product['product_id'] ?>">
+        <input type="hidden" name="product_id" value="<?= (string) $tag_product['product_id'] ?>">
         <div class="flex items-center gap-2.5 rounded-2xl border border-accent/40 bg-surface2 p-3">
             <div class="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface">
                 <?php if (!empty($tag_product['image_url'])): ?>
@@ -75,7 +75,7 @@ $brew_prompts = [
              data-worker-url="<?= htmlspecialchars($sip_upload_auth['worker_url'], ENT_QUOTES, 'UTF-8') ?>"
              data-token="<?= htmlspecialchars($sip_upload_auth['token'], ENT_QUOTES, 'UTF-8') ?>"
              data-expiry="<?= (int) $sip_upload_auth['expiry'] ?>"
-             data-user-id="<?= (int) $sip_upload_auth['user_id'] ?>"
+             data-user-id="<?= (string) $sip_upload_auth['user_id'] ?>"
              data-scope="sip"
              data-max-mb="25"
              data-max-secs="15.5">
@@ -115,7 +115,7 @@ $brew_prompts = [
             <select name="tagged_cafe_id" class="w-full rounded-xl border border-line bg-surface2 p-2.5 text-xs text-ink focus:border-accent focus:outline-none">
                 <option value="">-- No check-in --</option>
                 <?php foreach ($all_cafes as $c): ?>
-                    <option value="<?= (int) $c['cafe_id'] ?>" <?= ($tag_product && (int) $tag_product['cafe_id'] === (int) $c['cafe_id']) ? 'selected' : '' ?>>
+                    <option value="<?= (string) $c['cafe_id'] ?>" <?= ($tag_product && (string) $tag_product['cafe_id'] === (string) $c['cafe_id']) ? 'selected' : '' ?>>
                         <?= htmlspecialchars($c['cafe_name'], ENT_QUOTES, 'UTF-8') ?>
                     </option>
                 <?php endforeach; ?>

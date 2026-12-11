@@ -62,7 +62,7 @@ function render_section_header(string $title, string $see_all_url = ''): void {
 // Compact café card for horizontal rows (mobile) / grids (desktop).
 function render_cafe_card_h(array $cafe): void {
     ?>
-    <a href="/cafes/view.php?id=<?= (int) $cafe['cafe_id'] ?>" class="w-36 shrink-0 lg:w-auto lg:rounded-2xl lg:bg-white lg:p-2.5 lg:transition-shadow lg:hover:shadow-md">
+    <a href="/cafes/view.php?id=<?= (string) $cafe['cafe_id'] ?>" class="w-36 shrink-0 lg:w-auto lg:rounded-2xl lg:bg-white lg:p-2.5 lg:transition-shadow lg:hover:shadow-md">
         <div class="h-24 w-36 overflow-hidden rounded-xl bg-stone-200 lg:h-28 lg:w-full">
             <?php if (!empty($cafe['cover_url'])): ?>
                 <img src="<?= htmlspecialchars($cafe['cover_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
@@ -92,7 +92,7 @@ function render_cafe_card_h(array $cafe): void {
 // Full-width list/grid café card (Explore results).
 function render_cafe_card_list(array $cafe): void {
     ?>
-    <a href="/cafes/view.php?id=<?= (int) $cafe['cafe_id'] ?>" class="flex gap-3 bg-white px-4 py-3 active:bg-stone-50 lg:rounded-2xl lg:border lg:border-stone-100 lg:transition-shadow lg:hover:shadow-md">
+    <a href="/cafes/view.php?id=<?= (string) $cafe['cafe_id'] ?>" class="flex gap-3 bg-white px-4 py-3 active:bg-stone-50 lg:rounded-2xl lg:border lg:border-stone-100 lg:transition-shadow lg:hover:shadow-md">
         <div class="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-stone-200">
             <?php if (!empty($cafe['logo_url'])): ?>
                 <img src="<?= htmlspecialchars($cafe['logo_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
@@ -129,7 +129,7 @@ function render_cafe_card_list(array $cafe): void {
 // Compact drink/product card for horizontal rows (mobile) / grids (desktop).
 function render_drink_card(array $product): void {
     ?>
-    <a href="/cafes/view.php?id=<?= (int) $product['cafe_id'] ?>" class="w-32 shrink-0 lg:w-auto lg:rounded-2xl lg:bg-white lg:p-2.5 lg:transition-shadow lg:hover:shadow-md">
+    <a href="/cafes/view.php?id=<?= (string) $product['cafe_id'] ?>" class="w-32 shrink-0 lg:w-auto lg:rounded-2xl lg:bg-white lg:p-2.5 lg:transition-shadow lg:hover:shadow-md">
         <div class="h-28 w-32 overflow-hidden rounded-xl bg-stone-200 lg:h-32 lg:w-full">
             <?php if (!empty($product['image_url'])): ?>
                 <img src="<?= htmlspecialchars($product['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
@@ -170,7 +170,7 @@ function render_product_chip(array $post): void {
         return;
     }
     ?>
-    <a href="/menu/view.php?id=<?= (int) $post['product_id'] ?>" class="mt-2.5 flex items-center gap-3 rounded-xl border border-line bg-surface2 p-2.5 transition-colors hover:border-accent">
+    <a href="/menu/view.php?id=<?= (string) $post['product_id'] ?>" class="mt-2.5 flex items-center gap-3 rounded-xl border border-line bg-surface2 p-2.5 transition-colors hover:border-accent">
         <div class="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface">
             <?php if (!empty($post['tagged_product_image'])): ?>
                 <img src="<?= htmlspecialchars(Uploads::mediaUrl($post['tagged_product_image']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">

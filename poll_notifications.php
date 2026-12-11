@@ -9,12 +9,12 @@ require_once __DIR__ . '/models/Notification.php';
 require_once __DIR__ . '/models/Conversation.php';
 require_once __DIR__ . '/includes/auth_check.php';
 
-$after_id = (int) ($_GET['after_id'] ?? 0);
+$after_id = trim((string) ($_GET['after_id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $notificationModel = new Notification($pdo);
 $conversationModel = new Conversation($pdo);
-$uid = (int) $_SESSION['user_id'];
+$uid = (string) $_SESSION['user_id'];
 $role = (string) ($_SESSION['role'] ?? 'customer');
 
 header("Content-Type: application/json");
@@ -26,7 +26,7 @@ $_SESSION['unread_notifications_cache'] = $unread_notifications;
 $_SESSION['unread_messages_cache']      = $unread_messages;
 $_SESSION['badge_cache_at']             = time();
 
-if ($after_id <= 0) {
+if ($after_id === '' || $after_id === '0') {
     // First call from a fresh tab — just sync to "now" instead of
     // replaying the user's entire notification history as push alerts.
     echo json_encode([
@@ -41,7 +41,7 @@ if ($after_id <= 0) {
 $rows = $notificationModel->getNewForUser($uid, $after_id);
 $latest_id = $after_id;
 foreach ($rows as $row) {
-    $latest_id = max($latest_id, (int) $row['notification_id']);
+    $latest_id = (string) $row['notification_id'];
 }
 
 echo json_encode([

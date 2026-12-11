@@ -5,14 +5,14 @@ require_once __DIR__ . '/../models/Product.php';
 require_once __DIR__ . '/../models/ProductSize.php';
 require_once __DIR__ . '/../models/ProductAddon.php';
 
-$menu_cafe_id = (int) $conversation['cafe_id'];
-$menu_products = (new Product($pdo))->getAvailableByCafe($menu_cafe_id, (int) $_SESSION['user_id']);
+$menu_cafe_id = (string) $conversation['cafe_id'];
+$menu_products = (new Product($pdo))->getAvailableByCafe($menu_cafe_id, (string) $_SESSION['user_id']);
 $menu_sizeModel = new ProductSize($pdo);
 $menu_addonModel = new ProductAddon($pdo);
 
 $menu_catalog = [];
 foreach ($menu_products as $mp) {
-    $pid = (int) $mp['product_id'];
+    $pid = (string) $mp['product_id'];
     $menu_catalog[] = [
         'product_id'   => $pid,
         'product_name' => $mp['product_name'],

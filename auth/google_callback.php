@@ -54,8 +54,8 @@ $user = $userModel->getByGoogleId($googleId);
 if (!$user) {
     $user = $userModel->getByEmail($email);
     if ($user) {
-        $userModel->linkGoogleId((int) $user['user_id'], $googleId, $picture);
-        $user = $userModel->getById((int) $user['user_id']);
+        $userModel->linkGoogleId((string) $user['user_id'], $googleId, $picture);
+        $user = $userModel->getById((string) $user['user_id']);
     }
 }
 

@@ -70,7 +70,7 @@ try {
 
 $showcase_pool = [];
 foreach ($showcase_posts as $sp) {
-    $pid = (int) $sp['post_id'];
+    $pid = (string) $sp['post_id'];
     $imgs = array_values(array_filter(array_map(fn($r) => (string) ($r['image_url'] ?? ''), $showcase_images[$pid] ?? [])));
     if (empty($imgs) && !empty($sp['image_url'])) {
         $imgs = [(string) $sp['image_url']];
@@ -88,7 +88,7 @@ foreach ($showcase_posts as $sp) {
 $p1 = $showcase_posts[0] ?? null;
 $p2 = $showcase_posts[1] ?? ($showcase_posts[0] ?? null);
 $p3 = $showcase_posts[2] ?? ($showcase_posts[0] ?? null);
-$p3_imgs = $p3 ? ($showcase_images[(int) $p3['post_id']] ?? []) : [];
+$p3_imgs = $p3 ? ($showcase_images[(string) $p3['post_id']] ?? []) : [];
 $p3_img_a = $p3_imgs[0]['image_url'] ?? ($p3['image_url'] ?? '');
 $p3_img_b = $p3_imgs[1]['image_url'] ?? ($p2['image_url'] ?? $p3_img_a);
 

@@ -7,7 +7,7 @@ require_role('seller');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 header("Content-Type: application/json");
 
@@ -17,4 +17,4 @@ if (!$cafe) {
 }
 
 $conversationModel = new Conversation($pdo);
-echo json_encode(["waiting_count" => $conversationModel->countWaiting((int) $cafe['cafe_id'])]);
+echo json_encode(["waiting_count" => $conversationModel->countWaiting((string) $cafe['cafe_id'])]);

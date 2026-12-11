@@ -10,7 +10,7 @@ if ($m['message_type'] === 'system') {
     $sysBodyClean = trim((string) preg_replace('/^(?:[\x{2600}-\x{27BF}\x{1F300}-\x{1FAFF}]\x{FE0F}?\s*)+/u', '', $sysBody));
     if (stripos($sysBodyClean, 'New inquiry') === 0) {
         ?>
-        <div class="my-4 flex items-center gap-3" data-message-id="<?= (int) $m['message_id'] ?>">
+        <div class="my-4 flex items-center gap-3" data-message-id="<?= (string) $m['message_id'] ?>">
             <div class="h-px flex-1 bg-line"></div>
             <span class="rounded-full border border-line bg-surface px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted"><?= htmlspecialchars($sysBodyClean, ENT_QUOTES, 'UTF-8') ?></span>
             <div class="h-px flex-1 bg-line"></div>
@@ -24,7 +24,7 @@ if ($m['message_type'] === 'system') {
             $sysIcon = 'x-circle';
         }
         ?>
-        <div class="my-2 flex justify-center" data-message-id="<?= (int) $m['message_id'] ?>">
+        <div class="my-2 flex justify-center" data-message-id="<?= (string) $m['message_id'] ?>">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1 text-[11px] font-semibold text-muted">
                 <?php icon($sysIcon, 'w-3.5 h-3.5 text-accent shrink-0'); ?>
                 <span><?= htmlspecialchars($sysBodyClean, ENT_QUOTES, 'UTF-8') ?></span>
@@ -35,8 +35,8 @@ if ($m['message_type'] === 'system') {
     return;
 }
 
-$mid        = (int) $m['message_id'];
-$sender_id  = (int) $m['sender_user_id'];
+$mid        = (string) $m['message_id'];
+$sender_id  = (string) $m['sender_user_id'];
 $is_mine    = $sender_id === $user_id;
 $is_deleted = !empty($m['is_deleted']);
 $show_avatar = ($prev_sender_id !== $sender_id);
@@ -88,7 +88,7 @@ $is_order_card = ($m['message_type'] === 'order_card' && !empty($m['order_id']))
 
         <div class="flex items-center gap-1.5 <?= $is_mine ? 'flex-row-reverse' : 'flex-row' ?>">
             <?php if ($is_order_card && !$is_deleted): ?>
-                <?php $oid_card = (int) $m['order_id']; $order = $orders_by_id[$oid_card] ?? $orderModel->getWithItems($oid_card); ?>
+                <?php $oid_card = (string) $m['order_id']; $order = $orders_by_id[$oid_card] ?? $orderModel->getWithItems($oid_card); ?>
                 <?php if ($order): ?>
                     <?php include __DIR__ . '/_receipt_card.php'; ?>
                 <?php else: ?>
@@ -107,7 +107,7 @@ $is_order_card = ($m['message_type'] === 'order_card' && !empty($m['order_id']))
                         ?>
                             <button type="button"
                                     class="reply-jump-btn mb-1.5 flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] <?= $is_mine ? 'bg-black/20 text-white/90' : 'bg-surface2 text-muted border-l-2 border-accent' ?>"
-                                    data-target-id="<?= (int) $m['reply_to_message_id'] ?>">
+                                    data-target-id="<?= (string) $m['reply_to_message_id'] ?>">
                                 <?php if (empty($m['reply_is_deleted']) && ($m['reply_type'] ?? '') === 'image' && !empty($m['reply_image_url'])): ?>
                                     <img src="<?= htmlspecialchars($m['reply_image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-7 w-7 shrink-0 rounded object-cover">
                                 <?php endif; ?>

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../includes/icons.php';
 if (empty($order)) {
     return;
 }
-$oid = (int) $order['order_id'];
+$oid = (string) $order['order_id'];
 $status = (string) ($order['status_label'] ?? 'Pending');
 $payStatus = (string) ($order['payment_status'] ?? 'unpaid');
 $isDelivery = ($order['fulfillment_type'] ?? 'pickup') === 'delivery';

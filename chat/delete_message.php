@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 
 header('Content-Type: application/json');
 
-$message_id = (int) ($_POST['message_id'] ?? 0);
+$message_id = trim((string) ($_POST['message_id'] ?? ''));
 if (!$message_id) {
     echo json_encode(['ok' => false, 'error' => 'Invalid message.']);
     exit;
@@ -21,12 +21,12 @@ if (!$msg) {
 }
 
 $convModel = new Conversation($pdo);
-$conversation = $convModel->getById((int) $msg['conversation_id']);
-$user_id = (int) $_SESSION['user_id'];
+$conversation = $convModel->getById((string) $msg['conversation_id']);
+$user_id = (string) $_SESSION['user_id'];
 $role    = $_SESSION['role'] ?? '';
 $is_participant = $convModel->isParticipant($conversation, $user_id, $role);
 
-if (!$is_participant || (int) $msg['sender_user_id'] !== $user_id) {
+if (!$is_participant || (string) $msg['sender_user_id'] !== $user_id) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'You can only delete your own messages.']);
     exit;

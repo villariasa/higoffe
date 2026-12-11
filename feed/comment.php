@@ -14,11 +14,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$post_id = (int) ($_POST['post_id'] ?? 0);
+$post_id = trim((string) ($_POST['post_id'] ?? ''));
 $comment_text = (string) trim($_POST['comment_text'] ?? '');
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 
-if ($post_id <= 0 || $comment_text === '' || mb_strlen($comment_text) > 500) {
+if ($post_id === '' || $comment_text === '' || mb_strlen($comment_text) > 500) {
     http_response_code(400);
     echo json_encode(["success" => false, "error" => "Invalid comment"]);
     exit;
@@ -37,8 +37,8 @@ if (!$post || !empty($post['is_deleted'])) {
 $commentModel = new PostComment($pdo);
 $commentModel->create($post_id, $user_id, $comment_text);
 
-if ((int) $post['author_user_id'] !== $user_id) {
-    (new Notification($pdo))->create((int) $post['author_user_id'], $_SESSION['full_name'] . ' commented on your post.', '/feed/post.php?id=' . $post_id);
+if ((string) $post['author_user_id'] !== $user_id) {
+    (new Notification($pdo))->create((string) $post['author_user_id'], $_SESSION['full_name'] . ' commented on your post.', '/feed/post.php?id=' . $post_id);
 }
 
 echo json_encode([

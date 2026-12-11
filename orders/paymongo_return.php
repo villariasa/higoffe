@@ -6,12 +6,12 @@ require_once __DIR__ . '/../models/Message.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('customer');
 
-$order_id = (int) ($_GET['id'] ?? 0);
+$order_id = trim((string) ($_GET['id'] ?? ''));
 $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
-if (!$order || (int) $order['customer_user_id'] !== (int) $_SESSION['user_id']) {
+if (!$order || (string) $order['customer_user_id'] !== (string) $_SESSION['user_id']) {
     header("Location: /orders/view.php?id={$order_id}");
     exit;
 }
@@ -34,7 +34,7 @@ if ($order['payment_status'] !== 'confirmed' && PayMongo::isConfigured()) {
             }
             if ($isPaid && $orderModel->confirmOnlinePayment($order_id)) {
                 $messageModel = new Message($pdo);
-                $messageModel->createSystem((int) $order['conversation_id'], (int) $_SESSION['user_id'], 'Online payment confirmed via PayMongo.');
+                $messageModel->createSystem((string) $order['conversation_id'], (string) $_SESSION['user_id'], 'Online payment confirmed via PayMongo.');
             }
         }
     }

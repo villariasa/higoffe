@@ -14,7 +14,7 @@
     }
 
     function lastId() {
-        return parseInt(localStorage.getItem(KEY_LAST_ID), 10) || 0;
+        return localStorage.getItem(KEY_LAST_ID) || '';
     }
 
     function updateBadge(el, count, compact) {

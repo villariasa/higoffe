@@ -11,7 +11,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 $pdo = (new Database())->connect();
-$uid = (int) $_SESSION['user_id'];
+$uid = (string) $_SESSION['user_id'];
 $role = $_SESSION['role'] ?? '';
 
 header('Content-Type: application/json');

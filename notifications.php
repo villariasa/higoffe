@@ -6,10 +6,10 @@ require_once __DIR__ . '/includes/components.php';
 
 $pdo = (new Database())->connect();
 $notificationModel = new Notification($pdo);
-$notifications = $notificationModel->getForUser((int) $_SESSION['user_id']);
+$notifications = $notificationModel->getForUser((string) $_SESSION['user_id']);
 // Viewing the page clears the badge — items keep their unread styling
 // for this one render so the user can still see what's new.
-$notificationModel->markAllRead((int) $_SESSION['user_id']);
+$notificationModel->markAllRead((string) $_SESSION['user_id']);
 
 $page_title = 'Notifications';
 $back_url = '/index.php';

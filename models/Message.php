@@ -10,14 +10,14 @@ class Message {
         $this->pdo = $pdo;
     }
 
-    public function getById(int $message_id) {
+    public function getById(string $message_id) {
         $sql = "SELECT * FROM messages WHERE message_id = :message_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["message_id" => $message_id]);
         return $stmt->fetch();
     }
 
-    public function getAllForConversation(int $conversation_id) {
+    public function getAllForConversation(string $conversation_id) {
         $sql = "SELECT m.*,
                        rm.body AS reply_body,
                        rm.message_type AS reply_type,
@@ -27,14 +27,17 @@ class Message {
                 FROM messages m
                 LEFT JOIN messages rm ON m.reply_to_message_id = rm.message_id
                 WHERE m.conversation_id = :conversation_id
-                ORDER BY m.message_id ASC";
+                ORDER BY m.created_at ASC, m.message_id ASC";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["conversation_id" => $conversation_id]);
         return $stmt->fetchAll();
     }
 
     // Used by chat/poll_messages.php
-    public function getNewMessages(int $conversation_id, int $after_id) {
+    public function getNewMessages(string $conversation_id, string $after_id) {
+        if ($after_id === '') {
+            return $this->getAllForConversation($conversation_id);
+        }
         $sql = "SELECT m.*,
                        rm.body AS reply_body,
                        rm.message_type AS reply_type,
@@ -43,14 +46,18 @@ class Message {
                        rm.is_deleted AS reply_is_deleted
                 FROM messages m
                 LEFT JOIN messages rm ON m.reply_to_message_id = rm.message_id
-                WHERE m.conversation_id = :conversation_id AND m.message_id > :after_id
-                ORDER BY m.message_id ASC";
+                WHERE m.conversation_id = :conversation_id
+                  AND (m.created_at, m.message_id) > (
+                      COALESCE((SELECT created_at FROM messages WHERE message_id = :after_id1), '1970-01-01'::timestamptz),
+                      :after_id2
+                  )
+                ORDER BY m.created_at ASC, m.message_id ASC";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute(["conversation_id" => $conversation_id, "after_id" => $after_id]);
+        $stmt->execute(["conversation_id" => $conversation_id, "after_id1" => $after_id, "after_id2" => $after_id]);
         return $stmt->fetchAll();
     }
 
-    public function countForConversation(int $conversation_id): int {
+    public function countForConversation(string $conversation_id): int {
         $sql = "SELECT COUNT(*) FROM messages WHERE conversation_id = :conversation_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["conversation_id" => $conversation_id]);
@@ -58,17 +65,17 @@ class Message {
     }
 
     public function create(
-        int $conversation_id,
-        int $sender_user_id,
+        string $conversation_id,
+        string $sender_user_id,
         string $message_type,
         string $body,
-        ?int $order_id = null,
+        ?string $order_id = null,
         string $image_url = '',
-        ?int $reply_to_message_id = null
-    ): int {
-        $message_id = IdGenerator::next($this->pdo, 'messages', 'message_id');
-        $sql = "INSERT INTO messages (message_id, conversation_id, sender_user_id, message_type, body, order_id, image_url, reply_to_message_id)
-                VALUES (:message_id, :conversation_id, :sender_user_id, :message_type, :body, :order_id, :image_url, :reply_to_message_id)";
+        ?string $reply_to_message_id = null
+    ): string {
+        $message_id = IdGenerator::transactional($this->pdo, 'messages', 'message_id', 'MSG');
+        $sql = "INSERT INTO messages (message_id, conversation_id, sender_user_id, message_type, body, order_id, image_url, reply_to_message_id, created_at)
+                VALUES (:message_id, :conversation_id, :sender_user_id, :message_type, :body, :order_id, :image_url, :reply_to_message_id, clock_timestamp())";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
             "message_id"          => $message_id,
@@ -76,18 +83,18 @@ class Message {
             "sender_user_id"      => $sender_user_id,
             "message_type"        => $message_type,
             "body"                => $body,
-            "order_id"            => $order_id,
+            "order_id"            => $order_id ?: null,
             "image_url"           => $image_url,
-            "reply_to_message_id" => $reply_to_message_id,
+            "reply_to_message_id" => $reply_to_message_id ?: null,
         ]);
         return $message_id;
     }
 
-    public function createSystem(int $conversation_id, int $placeholder_sender_user_id, string $body): int {
+    public function createSystem(string $conversation_id, string $placeholder_sender_user_id, string $body): string {
         return $this->create($conversation_id, $placeholder_sender_user_id, 'system', $body);
     }
 
-    public function toggleReaction(int $message_id, int $user_id, string $reaction_type): array {
+    public function toggleReaction(string $message_id, string $user_id, string $reaction_type): array {
         if (!in_array($reaction_type, self::ALLOWED_REACTIONS, true)) {
             return [];
         }
@@ -104,18 +111,19 @@ class Message {
                 $upd->execute([':r' => $reaction_type, ':id' => $existing['reaction_id']]);
             }
         } else {
+            $reaction_id = IdGenerator::ulid();
             $ins = $this->pdo->prepare(
-                "INSERT INTO message_reactions (message_id, user_id, reaction_type)
-                 VALUES (:m, :u, :r)
+                "INSERT INTO message_reactions (reaction_id, message_id, user_id, reaction_type)
+                 VALUES (:id, :m, :u, :r)
                  ON CONFLICT (message_id, user_id) DO UPDATE SET reaction_type = EXCLUDED.reaction_type"
             );
-            $ins->execute([':m' => $message_id, ':u' => $user_id, ':r' => $reaction_type]);
+            $ins->execute([':id' => $reaction_id, ':m' => $message_id, ':u' => $user_id, ':r' => $reaction_type]);
         }
 
         return $this->getReactionsForMessage($message_id, $user_id);
     }
 
-    public function getReactionsForMessage(int $message_id, int $viewer_user_id): array {
+    public function getReactionsForMessage(string $message_id, string $viewer_user_id): array {
         $stmt = $this->pdo->prepare(
             "SELECT reaction_type,
                     COUNT(*) AS cnt,
@@ -133,7 +141,7 @@ class Message {
         ], $stmt->fetchAll());
     }
 
-    public function getReactionsForConversation(int $conversation_id, int $viewer_user_id): array {
+    public function getReactionsForConversation(string $conversation_id, string $viewer_user_id): array {
         $stmt = $this->pdo->prepare(
             "SELECT mr.message_id,
                     mr.reaction_type,
@@ -158,7 +166,7 @@ class Message {
         return $grouped;
     }
 
-    public function softDelete(int $message_id, int $user_id): bool {
+    public function softDelete(string $message_id, string $user_id): bool {
         $stmt = $this->pdo->prepare(
             "UPDATE messages
              SET is_deleted = TRUE, body = '', image_url = ''
@@ -168,9 +176,9 @@ class Message {
         return $stmt->rowCount() === 1;
     }
 
-    public function getDeletedIdsForConversation(int $conversation_id): array {
+    public function getDeletedIdsForConversation(string $conversation_id): array {
         $stmt = $this->pdo->prepare("SELECT message_id FROM messages WHERE conversation_id = :c AND is_deleted = TRUE");
         $stmt->execute([':c' => $conversation_id]);
-        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 }

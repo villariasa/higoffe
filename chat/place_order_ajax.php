@@ -33,7 +33,7 @@ $delivery_address = trim((string) ($raw['delivery_address'] ?? ''));
 $raw_items        = is_array($raw['items'] ?? null) ? $raw['items'] : [];
 
 $pdo = (new Database())->connect();
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 $conversationModel = new Conversation($pdo);
 $conversation = $conversationModel->getById($conversation_id);
 
@@ -54,7 +54,7 @@ if ($fulfillment_type === 'delivery' && $delivery_address === '') {
     exit;
 }
 
-$cafe_id = (int) $conversation['cafe_id'];
+$cafe_id = (string) $conversation['cafe_id'];
 $productModel = new Product($pdo);
 $sizeModel    = new ProductSize($pdo);
 $addonModel   = new ProductAddon($pdo);
@@ -65,11 +65,11 @@ $subtotal = 0.0;
 foreach ($raw_items as $entry) {
     $pid = (int) ($entry['product_id'] ?? 0);
     $qty = max(1, min(50, (int) ($entry['quantity'] ?? 1)));
-    $sid = !empty($entry['size_id']) ? (int) $entry['size_id'] : null;
+    $sid = !empty($entry['size_id']) ? (string) $entry['size_id'] : null;
     $aids = array_unique(array_filter(array_map('intval', is_array($entry['addon_ids'] ?? null) ? $entry['addon_ids'] : [])));
 
     $product = $productModel->getById($pid);
-    if (!$product || (int) $product['cafe_id'] !== $cafe_id || empty($product['is_available']) || !empty($product['is_deleted'])) {
+    if (!$product || (string) $product['cafe_id'] !== $cafe_id || empty($product['is_available']) || !empty($product['is_deleted'])) {
         continue;
     }
 
@@ -78,7 +78,7 @@ foreach ($raw_items as $entry) {
         $sizes = $sizeModel->getByProduct($pid);
         $matchedSize = null;
         foreach ($sizes as $s) {
-            if ((int) $s['size_id'] === $sid) {
+            if ((string) $s['size_id'] === $sid) {
                 $matchedSize = $s;
                 break;
             }
@@ -95,7 +95,7 @@ foreach ($raw_items as $entry) {
         $all_addons = $addonModel->getByProduct($pid);
         $byId = [];
         foreach ($all_addons as $a) {
-            $byId[(int) $a['addon_id']] = $a;
+            $byId[(string) $a['addon_id']] = $a;
         }
         foreach ($aids as $aid) {
             if (isset($byId[$aid])) {
@@ -156,7 +156,7 @@ $cafe = (new Cafe($pdo))->getById($cafe_id);
 if ($cafe) {
     $total_fmt = '₱' . number_format($subtotal + $additional_charges, 2);
     (new Notification($pdo))->create(
-        (int) $cafe['owner_user_id'],
+        (string) $cafe['owner_user_id'],
         "New order from {$_SESSION['full_name']} — {$total_fmt}",
         '/chat/conversation.php?id=' . $conversation_id
     );

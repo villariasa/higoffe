@@ -7,16 +7,16 @@ require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/icons.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$conversation_id = (int) ($_GET['conversation_id'] ?? 0);
-$after_id        = (int) ($_GET['after_id'] ?? 0);
-$my_read_id      = (int) ($_GET['my_read_id'] ?? 0);
+$conversation_id = trim((string) ($_GET['conversation_id'] ?? ''));
+$after_id        = trim((string) ($_GET['after_id'] ?? ''));
+$my_read_id      = trim((string) ($_GET['my_read_id'] ?? ''));
 $client_order_sig = (string) ($_GET['order_sig'] ?? '');
 
 $pdo = (new Database())->connect();
 $conversationModel = new Conversation($pdo);
 $conversation = $conversationModel->getById($conversation_id);
 
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 $role = $_SESSION['role'];
 $is_participant = $conversationModel->isParticipant($conversation, $user_id, $role);
 
@@ -24,12 +24,12 @@ header("Content-Type: application/json");
 header("Cache-Control: no-store");
 
 if (!$is_participant) {
-    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => 0, "order_sig" => "none", "active_order_sig" => "none"]);
+    echo json_encode(["messages" => [], "reactions" => [], "deleted_ids" => [], "other_typing" => false, "other_read_id" => "", "order_sig" => "none", "active_order_sig" => "none"]);
     exit;
 }
 
 $slot = $conversationModel->viewerSlot($conversation, $user_id, $role);
-if ($my_read_id > 0) {
+if ($my_read_id !== '' && $my_read_id !== '0') {
     $conversationModel->markRead($conversation_id, $slot, $my_read_id);
 }
 
@@ -38,7 +38,7 @@ $orderModel   = new Order($pdo);
 $messages     = $messageModel->getNewMessages($conversation_id, $after_id);
 foreach ($messages as &$m) {
     if ($m['message_type'] === 'order_card' && !empty($m['order_id'])) {
-        $order = $orderModel->getWithItems((int) $m['order_id']);
+        $order = $orderModel->getWithItems((string) $m['order_id']);
         if ($order) {
             ob_start();
             include __DIR__ . '/_receipt_card.php';
@@ -76,9 +76,9 @@ $order_sig = $latest_stub
 $updated_order_id = 0;
 $updated_order_html = '';
 if ($client_order_sig !== '' && $client_order_sig !== $order_sig && $latest_stub) {
-    $order = $orderModel->getWithItems((int) $latest_stub['order_id']);
+    $order = $orderModel->getWithItems((string) $latest_stub['order_id']);
     if ($order) {
-        $updated_order_id = (int) $order['order_id'];
+        $updated_order_id = (string) $order['order_id'];
         ob_start();
         include __DIR__ . '/_receipt_card.php';
         $updated_order_html = ob_get_clean();

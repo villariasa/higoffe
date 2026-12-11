@@ -21,7 +21,7 @@ if ($role === 'customer') {
 if (!function_exists('higoffe_msg_preview')) {
     function higoffe_msg_preview(array $conv, int $viewer_id): string {
         if (!empty($conv['active_order_id']) && !empty($conv['active_order_status'])) {
-            return 'Order #' . (int) $conv['active_order_id'] . ' · ' . $conv['active_order_status'];
+            return 'Order #' . (string) $conv['active_order_id'] . ' · ' . $conv['active_order_status'];
         }
         $type = (string) ($conv['last_message_type'] ?? '');
         $body = trim((string) ($conv['last_message_body'] ?? ''));
@@ -70,7 +70,7 @@ if (!function_exists('higoffe_msg_preview')) {
                         default                                => 'ring-amber-400',
                     };
                     ?>
-                    <a href="/chat/conversation.php?id=<?= (int) $ro['conversation_id'] ?>" class="flex w-16 shrink-0 flex-col items-center text-center group">
+                    <a href="/chat/conversation.php?id=<?= (string) $ro['conversation_id'] ?>" class="flex w-16 shrink-0 flex-col items-center text-center group">
                         <div class="rounded-full p-0.5 ring-2 <?= $ring ?>">
                             <?php render_avatar($ro['logo_url'] ?? null, $ro['cafe_name'], 'w-11 h-11'); ?>
                         </div>
@@ -92,7 +92,7 @@ if (!function_exists('higoffe_msg_preview')) {
             <div class="divide-y divide-line lg:divide-y-0 lg:space-y-1 lg:p-2" id="conv-rows-wrap">
                 <?php foreach ($list_conversations as $conv): ?>
                     <?php
-                    $is_active_row = (int) $conv['conversation_id'] === (int) $active_conversation_id;
+                    $is_active_row = (string) $conv['conversation_id'] === (string) $active_conversation_id;
                     $row_is_peer = ($conv['conversation_type'] ?? 'cafe') === 'peer';
                     $type_key = $row_is_peer ? 'peer' : 'cafe';
                     if ($row_is_peer) {
@@ -105,7 +105,7 @@ if (!function_exists('higoffe_msg_preview')) {
                     $unread  = (int) ($conv['unread_count'] ?? 0);
                     $preview = higoffe_msg_preview($conv, $user_id);
                     ?>
-                    <a href="/chat/conversation.php?id=<?= (int) $conv['conversation_id'] ?>"
+                    <a href="/chat/conversation.php?id=<?= (string) $conv['conversation_id'] ?>"
                        data-conv-type="<?= $type_key ?>"
                        data-search-name="<?= htmlspecialchars(mb_strtolower($row_name), ENT_QUOTES, 'UTF-8') ?>"
                        class="conv-row flex items-center gap-3 px-4 py-3 transition lg:rounded-xl lg:px-3 <?= $is_active_row ? 'bg-accent/10' : 'hover:bg-surface2' ?>">

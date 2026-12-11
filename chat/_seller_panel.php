@@ -6,14 +6,14 @@ if ($is_peer) {
     return;
 }
 
-$cafe_id = (int) $conversation['cafe_id'];
-$customer_id = (int) $conversation['customer_user_id'];
+$cafe_id = (string) $conversation['cafe_id'];
+$customer_id = (string) $conversation['customer_user_id'];
 $total_orders_here = $orderModel->countCustomerOrdersAtCafe($customer_id, $cafe_id);
 
 $active_stub = $active_order_stub ?? $orderModel->getActiveForConversation($conversation_id);
-$panel_order = $active_stub ? ($orders_by_id[(int) $active_stub['order_id']] ?? $orderModel->getWithItems((int) $active_stub['order_id'])) : null;
+$panel_order = $active_stub ? ($orders_by_id[(string) $active_stub['order_id']] ?? $orderModel->getWithItems((string) $active_stub['order_id'])) : null;
 $recent_paid = $orderModel->getRecentPaidForCafe($cafe_id, 4);
-$return_to = '/chat/conversation.php?id=' . (int) $conversation_id;
+$return_to = '/chat/conversation.php?id=' . (string) $conversation_id;
 ?>
 <div class="space-y-4 p-4">
     <!-- Customer Info -->
@@ -30,7 +30,7 @@ $return_to = '/chat/conversation.php?id=' . (int) $conversation_id;
     <!-- Active Order Cash Register -->
     <?php if ($panel_order): ?>
         <?php
-        $poid = (int) $panel_order['order_id'];
+        $poid = (string) $panel_order['order_id'];
         $pStatus = (string) $panel_order['status_label'];
         $pPay = (string) ($panel_order['payment_status'] ?? 'unpaid');
         $pTotal = (float) $panel_order['total_amount'];
@@ -114,7 +114,7 @@ $return_to = '/chat/conversation.php?id=' . (int) $conversation_id;
                             <span class="font-extrabold text-green-600 dark:text-green-400">Bayad na: &#8369;<?= number_format((float) $rp['total_amount'], 2) ?></span>
                             <span class="text-[10px] text-muted"><?= htmlspecialchars(date('g:i A', strtotime($rp['updated_at'])), ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
-                        <p class="mt-0.5 truncate text-[11px] text-muted">Order #<?= (int) $rp['order_id'] ?> &middot; <?= (int) $rp['item_count'] ?> item(s) &middot; <?= htmlspecialchars($rp['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="mt-0.5 truncate text-[11px] text-muted">Order #<?= (string) $rp['order_id'] ?> &middot; <?= (int) $rp['item_count'] ?> item(s) &middot; <?= htmlspecialchars($rp['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
                     </div>
                 <?php endforeach; ?>
             </div>

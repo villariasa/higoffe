@@ -16,13 +16,13 @@ if ($is_peer) {
 }
 
 $active_stub = $active_order_stub ?? $orderModel->getActiveForConversation($conversation_id);
-$panel_order = $active_stub ? ($orders_by_id[(int) $active_stub['order_id']] ?? $orderModel->getWithItems((int) $active_stub['order_id'])) : null;
-$past_orders = $orderModel->getPastForConversation($conversation_id, $panel_order ? (int) $panel_order['order_id'] : 0, 5);
+$panel_order = $active_stub ? ($orders_by_id[(string) $active_stub['order_id']] ?? $orderModel->getWithItems((string) $active_stub['order_id'])) : null;
+$past_orders = $orderModel->getPastForConversation($conversation_id, $panel_order ? (string) $panel_order['order_id'] : 0, 5);
 ?>
 <div class="space-y-4 p-4">
     <?php if ($panel_order): ?>
         <?php
-        $poid = (int) $panel_order['order_id'];
+        $poid = (string) $panel_order['order_id'];
         $pStatus = (string) $panel_order['status_label'];
         $pPay = (string) ($panel_order['payment_status'] ?? 'unpaid');
         $pDelivery = ($panel_order['fulfillment_type'] ?? 'pickup') === 'delivery';
@@ -130,7 +130,7 @@ $past_orders = $orderModel->getPastForConversation($conversation_id, $panel_orde
                 <button type="button" class="open-menu-sheet-btn flex-1 rounded-xl bg-accent py-2 text-xs font-bold text-white hover:opacity-95">
                     Browse menu
                 </button>
-                <a href="/cafes/view.php?id=<?= (int) $conversation['cafe_id'] ?>"
+                <a href="/cafes/view.php?id=<?= (string) $conversation['cafe_id'] ?>"
                    class="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink hover:border-accent">
                     Profile
                 </a>
@@ -146,10 +146,10 @@ $past_orders = $orderModel->getPastForConversation($conversation_id, $panel_orde
                 <?php foreach ($past_orders as $po): ?>
                     <div class="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface2/40 px-3 py-2 text-xs">
                         <div class="min-w-0">
-                            <p class="font-bold text-ink">#<?= (int) $po['order_id'] ?> &middot; &#8369;<?= number_format((float) $po['total_amount'], 2) ?></p>
+                            <p class="font-bold text-ink">#<?= (string) $po['order_id'] ?> &middot; &#8369;<?= number_format((float) $po['total_amount'], 2) ?></p>
                             <p class="text-[10px] text-muted"><?= htmlspecialchars($po['status_label'], ENT_QUOTES, 'UTF-8') ?> &middot; <?= htmlspecialchars(date('M j', strtotime($po['created_at'])), ENT_QUOTES, 'UTF-8') ?></p>
                         </div>
-                        <a href="/orders/reorder.php?order_id=<?= (int) $po['order_id'] ?>"
+                        <a href="/orders/reorder.php?order_id=<?= (string) $po['order_id'] ?>"
                            class="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-bold text-accent hover:border-accent">
                             Order again
                         </a>

@@ -11,7 +11,7 @@ require_role('customer');
 
 header('Content-Type: application/json');
 
-$product_id = (int) ($_GET['product_id'] ?? 0);
+$product_id = trim((string) ($_GET['product_id'] ?? ''));
 if (!$product_id) {
     echo json_encode(['sizes' => [], 'addons' => [], 'base_price' => 0, 'image_url' => '']);
     exit;
@@ -32,12 +32,12 @@ echo json_encode([
     'image_url'    => $prod['image_url'] ?? '',
     'product_name' => (string) $prod['product_name'],
     'sizes'      => array_map(fn($s) => [
-        'size_id'     => (int)   $s['size_id'],
+        'size_id'     => (string) $s['size_id'],
         'size_label'  => (string)$s['size_label'],
         'price_addon' => (float) $s['price_addon'],
     ], $sizes),
     'addons'     => array_map(fn($a) => [
-        'addon_id'    => (int)   $a['addon_id'],
+        'addon_id'    => (string) $a['addon_id'],
         'addon_label' => (string)$a['addon_label'],
         'addon_price' => (float) $a['addon_price'],
     ], $addons),

@@ -13,7 +13,7 @@ $user = $token !== '' ? $userModel->getByVerificationToken($token) : null;
 $expired = $user && strtotime($user['verification_token_expires_at']) < time();
 
 if ($user && !$expired) {
-    $userModel->markVerified((int) $user['user_id']);
+    $userModel->markVerified((string) $user['user_id']);
     $_SESSION['user_id']   = $user['user_id'];
     $_SESSION['role']      = $user['role'];
     $_SESSION['full_name'] = $user['full_name'];

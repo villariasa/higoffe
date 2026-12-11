@@ -14,10 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$post_id = (int) ($_POST['post_id'] ?? 0);
-$user_id = (int) $_SESSION['user_id'];
+$post_id = trim((string) ($_POST['post_id'] ?? ''));
+$user_id = (string) $_SESSION['user_id'];
 
-if ($post_id <= 0) {
+if ($post_id === '') {
     http_response_code(400);
     echo json_encode(["ok" => false, "error" => "Invalid post"]);
     exit;
@@ -40,8 +40,8 @@ $count_stmt = $pdo->prepare("SELECT COUNT(*) FROM post_likes WHERE post_id = :po
 $count_stmt->execute(["post_id" => $post_id]);
 $like_count = (int) $count_stmt->fetchColumn();
 
-if ($liked && (int) $post['author_user_id'] !== $user_id) {
-    (new Notification($pdo))->create((int) $post['author_user_id'], $_SESSION['full_name'] . ' liked your post.', '/feed/post.php?id=' . $post_id);
+if ($liked && (string) $post['author_user_id'] !== $user_id) {
+    (new Notification($pdo))->create((string) $post['author_user_id'], $_SESSION['full_name'] . ' liked your post.', '/feed/post.php?id=' . $post_id);
 }
 
 echo json_encode(["ok" => true, "liked" => $liked, "like_count" => $like_count]);

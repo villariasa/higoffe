@@ -8,8 +8,8 @@ class Report {
         $this->pdo = $pdo;
     }
 
-    public function create(int $reporter_user_id, string $target_type, int $target_id, string $reason): int {
-        $report_id = IdGenerator::next($this->pdo, 'reports', 'report_id');
+    public function create(string $reporter_user_id, string $target_type, string $target_id, string $reason): string {
+        $report_id = IdGenerator::transactional($this->pdo, 'reports', 'report_id', 'RPT');
         $sql = "INSERT INTO reports (report_id, reporter_user_id, target_type, target_id, reason)
                 VALUES (:report_id, :reporter_user_id, :target_type, :target_id, :reason)";
         $stmt = $this->pdo->prepare($sql);
@@ -33,7 +33,7 @@ class Report {
         return $stmt->fetchAll();
     }
 
-    public function resolve(int $report_id): bool {
+    public function resolve(string $report_id): bool {
         $sql = "UPDATE reports SET status = 'resolved' WHERE report_id = :report_id";
         $stmt = $this->pdo->prepare($sql);
         return $stmt->execute(["report_id" => $report_id]);

@@ -13,7 +13,7 @@ require_once __DIR__ . '/../includes/components.php';
 require_role(['customer', 'seller']);
 
 $pdo = (new Database())->connect();
-$viewer_id = (int) $_SESSION['user_id'];
+$viewer_id = (string) $_SESSION['user_id'];
 
 $raw_lat = $_GET['lat'] ?? $_COOKIE['higoffe_lat'] ?? null;
 $raw_lng = $_GET['lng'] ?? $_COOKIE['higoffe_lng'] ?? null;
@@ -153,7 +153,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="space-y-2.5">
                     <?php foreach ($suggested_users as $u): ?>
                         <div class="flex items-center gap-2.5">
-                            <a href="/profile/view.php?id=<?= (int) $u['user_id'] ?>" class="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 transition hover:bg-surface2">
+                            <a href="/profile/view.php?id=<?= (string) $u['user_id'] ?>" class="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 transition hover:bg-surface2">
                                 <?php render_avatar($u['avatar_url'] ?? null, $u['full_name'], 'w-9 h-9', $u['last_active_at'] ?? null); ?>
                                 <div class="min-w-0 flex-1">
                                     <p class="truncate text-xs font-bold text-ink"><?= htmlspecialchars($u['full_name'], ENT_QUOTES, 'UTF-8') ?></p>
@@ -162,7 +162,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </a>
                             <button type="button"
                                     class="follow-user-btn shrink-0 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white transition hover:opacity-90"
-                                    data-user-id="<?= (int) $u['user_id'] ?>">
+                                    data-user-id="<?= (string) $u['user_id'] ?>">
                                 Follow
                             </button>
                         </div>
@@ -179,7 +179,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="space-y-2">
                     <?php foreach ($trending as $product): ?>
-                        <a href="/cafes/view.php?id=<?= (int) $product['cafe_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-surface2">
+                        <a href="/cafes/view.php?id=<?= (string) $product['cafe_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-surface2">
                             <div class="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-surface2">
                                 <?php if (!empty($product['image_url'])): ?>
                                     <img src="<?= htmlspecialchars(Uploads::mediaUrl($product['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">

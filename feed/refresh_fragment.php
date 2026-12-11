@@ -23,7 +23,7 @@ $exclude_ids = array_filter(array_map('intval', explode(',', $exclude_raw)), fn(
 
 $pdo = (new Database())->connect();
 $postModel = new Post($pdo);
-$viewer_id = (int) $_SESSION['user_id'];
+$viewer_id = (string) $_SESSION['user_id'];
 
 if ($tab === 'following') {
     $posts = $postModel->getFollowingFeed($viewer_id, 20, $exclude_ids);

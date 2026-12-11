@@ -7,8 +7,8 @@ require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$product_id = (int) ($_GET['id'] ?? 0);
-$user_id = (int) $_SESSION['user_id'];
+$product_id = trim((string) ($_GET['id'] ?? ''));
+$user_id = (string) $_SESSION['user_id'];
 $is_customer = $_SESSION['role'] === 'customer';
 
 $pdo = (new Database())->connect();
@@ -34,9 +34,9 @@ if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?
         $review_error = 'Pick a rating from 1 to 5.';
     } else {
         $reviewModel->upsert($product_id, $user_id, $rating, $review_text);
-        $cafe = (new Cafe($pdo))->getById((int) $product['cafe_id']);
-        if ($cafe && (int) $cafe['owner_user_id'] !== $user_id) {
-            (new Notification($pdo))->create((int) $cafe['owner_user_id'], $_SESSION['full_name'] . ' left a ' . $rating . '-star review on "' . $product['product_name'] . '".', '/menu/view.php?id=' . $product_id);
+        $cafe = (new Cafe($pdo))->getById((string) $product['cafe_id']);
+        if ($cafe && (string) $cafe['owner_user_id'] !== $user_id) {
+            (new Notification($pdo))->create((string) $cafe['owner_user_id'], $_SESSION['full_name'] . ' left a ' . $rating . '-star review on "' . $product['product_name'] . '".', '/menu/view.php?id=' . $product_id);
         }
         header("Location: /menu/view.php?id={$product_id}");
         exit;
@@ -47,7 +47,7 @@ $reviews = $reviewModel->getForProduct($product_id);
 $own_review = $is_customer ? $reviewModel->getOwn($product_id, $user_id) : null;
 
 $page_title = $product['product_name'];
-$back_url = '/cafes/view.php?id=' . (int) $product['cafe_id'];
+$back_url = '/cafes/view.php?id=' . (string) $product['cafe_id'];
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -61,7 +61,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <h1 class="text-xl font-black tracking-tight text-ink"><?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?></h1>
-                    <a href="/cafes/view.php?id=<?= (int) $product['cafe_id'] ?>" class="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-accent">
+                    <a href="/cafes/view.php?id=<?= (string) $product['cafe_id'] ?>" class="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-accent">
                         <?php render_avatar($product['cafe_logo_url'] ?? null, $product['cafe_name'], 'w-5 h-5'); ?>
                         <span><?= htmlspecialchars($product['cafe_name'], ENT_QUOTES, 'UTF-8') ?></span>
                     </a>
@@ -85,14 +85,14 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="mt-4 space-y-2">
                 <?php if ($is_customer): ?>
-                    <a href="/orders/quick_order.php?cafe_id=<?= (int) $product['cafe_id'] ?>&product_id=<?= $product_id ?>"
+                    <a href="/orders/quick_order.php?cafe_id=<?= (string) $product['cafe_id'] ?>&product_id=<?= $product_id ?>"
                        class="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99]">
                         <?php icon('shopping-bag', 'w-4 h-4'); ?>
                         <span>Order Now</span>
                     </a>
                     <div class="grid grid-cols-2 gap-2">
                         <form method="post" action="/chat/start.php">
-                            <input type="hidden" name="cafe_id" value="<?= (int) $product['cafe_id'] ?>">
+                            <input type="hidden" name="cafe_id" value="<?= (string) $product['cafe_id'] ?>">
                             <input type="hidden" name="product_id" value="<?= $product_id ?>">
                             <button type="submit" class="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface2 px-3 py-2.5 text-xs font-bold text-ink transition hover:border-accent hover:text-accent">
                                 <?php icon('chat-bubble', 'w-4 h-4 shrink-0'); ?>

@@ -3,7 +3,7 @@ require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../models/Post.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
-$post_id = (int) ($_POST['post_id'] ?? 0);
+$post_id = trim((string) ($_POST['post_id'] ?? ''));
 $return_to = (string) ($_POST['return_to'] ?? '/feed/index.php');
 
 $pdo = (new Database())->connect();
@@ -12,7 +12,7 @@ $post = $postModel->getById($post_id);
 
 // Only the author may delete their own post here (admins moderate via
 // admin/posts.php, which also notifies the poster).
-if ($post && (int) $post['author_user_id'] === (int) $_SESSION['user_id']) {
+if ($post && (string) $post['author_user_id'] === (string) $_SESSION['user_id']) {
     $postModel->delete($post_id);
 }
 

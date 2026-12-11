@@ -28,16 +28,16 @@ $conversationModel = new Conversation($pdo);
 $conversation = $conversationModel->getById($conversation_id);
 
 $cafeModel = new Cafe($pdo);
-$cafe = $conversation ? $cafeModel->getById((int) $conversation['cafe_id']) : null;
+$cafe = $conversation ? $cafeModel->getById((string) $conversation['cafe_id']) : null;
 
 if (!$conversation || !$cafe
-    || (int) $conversation['customer_user_id'] !== (int) $_SESSION['user_id']) {
+    || (string) $conversation['customer_user_id'] !== (string) $_SESSION['user_id']) {
     header('Location: /chat/inbox.php');
     exit;
 }
 
-$user_id = (int) $_SESSION['user_id'];
-$cafe_id = (int) $cafe['cafe_id'];
+$user_id = (string) $_SESSION['user_id'];
+$cafe_id = (string) $cafe['cafe_id'];
 
 // ── DB draft helpers ──────────────────────────────────────────────────────
 function getDraft(PDO $pdo, int $conv_id, int $uid): array {
@@ -48,7 +48,7 @@ function getDraft(PDO $pdo, int $conv_id, int $uid): array {
 }
 
 function saveDraft(PDO $pdo, int $conv_id, int $uid, array $items): void {
-    $draft_id = IdGenerator::next($pdo, 'order_drafts', 'draft_id');
+    $draft_id = IdGenerator::transactional($pdo, 'order_drafts', 'draft_id', 'DRF');
     $st = $pdo->prepare(
         'INSERT INTO order_drafts (draft_id, conversation_id, customer_user_id, items, updated_at)
          VALUES (:d, :c, :u, :i, NOW())
@@ -95,7 +95,7 @@ function buildValidatedCartLine(
     }
 
     $product = $productModel->getById($product_id);
-    if (!$product || (int) $product['cafe_id'] !== $cafe_id || !$product['is_available']) {
+    if (!$product || (string) $product['cafe_id'] !== $cafe_id || !$product['is_available']) {
         return ['ok' => false, 'error' => 'This product is currently unavailable.'];
     }
 
@@ -109,7 +109,7 @@ function buildValidatedCartLine(
         }
         $matched_size = null;
         foreach ($available_sizes as $s) {
-            if ((int) $s['size_id'] === $size_id) {
+            if ((string) $s['size_id'] === $size_id) {
                 $matched_size = $s;
                 break;
             }
@@ -129,7 +129,7 @@ function buildValidatedCartLine(
     $addon_lines = [];
     foreach ($clean_addon_ids as $aid) {
         $addon = $addonModel->getById($aid);
-        if (!$addon || (int) $addon['product_id'] !== $product_id) {
+        if (!$addon || (string) $addon['product_id'] !== $product_id) {
             return ['ok' => false, 'error' => 'Invalid add-on selected for ' . $product['product_name'] . '.'];
         }
         $unit_price += (float) $addon['addon_price'];
@@ -165,7 +165,7 @@ function lineKeyForItem(array $item): string {
     }
     $aids = array_map(fn($a) => (int) ($a['addon_id'] ?? 0), $item['addons'] ?? []);
     sort($aids);
-    return (int) $item['product_id'] . ':' . (int) ($item['size_id'] ?? 0) . ':' . implode(',', $aids);
+    return (string) $item['product_id'] . ':' . (int) ($item['size_id'] ?? 0) . ':' . implode(',', $aids);
 }
 
 function mergeCartLine(array $cart, array $new_item, ?int $edit_index = null): array {
@@ -237,8 +237,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = (string) ($_POST['action'] ?? '');
 
         if ($action === 'add_item' || $action === 'update_item') {
-            $product_id = (int) ($_POST['product_id'] ?? 0);
-            $size_id    = isset($_POST['size_id']) && $_POST['size_id'] !== '' ? (int) $_POST['size_id'] : null;
+            $product_id = trim((string) ($_POST['product_id'] ?? ''));
+            $size_id    = isset($_POST['size_id']) && $_POST['size_id'] !== '' ? (string) $_POST['size_id'] : null;
             $addon_ids  = is_array($_POST['addon_ids'] ?? null) ? $_POST['addon_ids'] : [];
             $quantity   = (int) ($_POST['quantity'] ?? 1);
             $edit_index = $action === 'update_item' ? (int) ($_POST['index'] ?? -1) : null;
@@ -316,7 +316,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $addonModel,
                         $cafe_id,
                         (int) ($item['product_id'] ?? 0),
-                        isset($item['size_id']) && $item['size_id'] !== null ? (int) $item['size_id'] : null,
+                        isset($item['size_id']) && $item['size_id'] !== null ? (string) $item['size_id'] : null,
                         $aids,
                         (int) ($item['quantity'] ?? 1)
                     );
@@ -335,7 +335,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $orderModel = new Order($pdo);
                         $order_id   = $orderModel->create(
                             $conversation_id,
-                            (int) $conversation['customer_user_id'],
+                            (string) $conversation['customer_user_id'],
                             $cafe_id,
                             $fulfillment_type,
                             $fulfillment_type === 'delivery' ? $delivery_address : '',
@@ -365,7 +365,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         $total_fmt = '₱' . number_format($subtotal + $additional_charges, 2);
                         (new Notification($pdo))->create(
-                            (int) $cafe['owner_user_id'],
+                            (string) $cafe['owner_user_id'],
                             "New order from {$_SESSION['full_name']} — {$total_fmt}",
                             '/orders/view.php?id=' . $order_id
                         );
@@ -397,7 +397,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ── Preload products + sizes + addons for instant client-side UX ──────────
 $products = $productModel->getAvailableByCafe($cafe_id, $user_id);
-$product_ids = array_map(fn($p) => (int) $p['product_id'], $products);
+$product_ids = array_map(fn($p) => (string) $p['product_id'], $products);
 
 $sizes_by_product = [];
 $addons_by_product = [];
@@ -408,8 +408,8 @@ if (!empty($product_ids)) {
     $stSizes = $pdo->prepare("SELECT size_id, product_id, size_label, price_addon FROM product_sizes WHERE product_id IN ({$placeholders}) ORDER BY size_id");
     $stSizes->execute($product_ids);
     foreach ($stSizes->fetchAll() as $s) {
-        $sizes_by_product[(int) $s['product_id']][] = [
-            'size_id'     => (int) $s['size_id'],
+        $sizes_by_product[(string) $s['product_id']][] = [
+            'size_id'     => (string) $s['size_id'],
             'size_label'  => (string) $s['size_label'],
             'price_addon' => (float) $s['price_addon'],
         ];
@@ -418,8 +418,8 @@ if (!empty($product_ids)) {
     $stAddons = $pdo->prepare("SELECT addon_id, product_id, addon_label, addon_price FROM product_addons WHERE product_id IN ({$placeholders}) ORDER BY addon_id");
     $stAddons->execute($product_ids);
     foreach ($stAddons->fetchAll() as $a) {
-        $addons_by_product[(int) $a['product_id']][] = [
-            'addon_id'    => (int) $a['addon_id'],
+        $addons_by_product[(string) $a['product_id']][] = [
+            'addon_id'    => (string) $a['addon_id'],
             'addon_label' => (string) $a['addon_label'],
             'addon_price' => (float) $a['addon_price'],
         ];
@@ -429,7 +429,7 @@ if (!empty($product_ids)) {
 $catalog = [];
 $category_counts = [];
 foreach ($products as $p) {
-    $pid  = (int) $p['product_id'];
+    $pid  = (string) $p['product_id'];
     $cat  = categorizeProduct((string) $p['product_name'], (string) ($p['description'] ?? ''));
     $category_counts[$cat] = ($category_counts[$cat] ?? 0) + 1;
     $sizes  = $sizes_by_product[$pid] ?? [];
@@ -457,7 +457,7 @@ foreach ($ordered_categories as $cat) {
     }
 }
 
-$prefill_product_id = (int) ($_GET['prefill_product_id'] ?? 0);
+$prefill_product_id = trim((string) ($_GET['prefill_product_id'] ?? ''));
 $cart = getDraft($pdo, $conversation_id, $user_id);
 $summary = cartSummary($cart);
 
@@ -966,12 +966,12 @@ require_once __DIR__ . '/../includes/header.php';
         modalState.editIndex = editIndex;
         modalState.qty       = existingItem ? existingItem.quantity : 1;
         modalState.addonIds  = new Set(
-            existingItem ? (existingItem.addons || []).map(a => parseInt(a.addon_id, 10)) : []
+            existingItem ? (existingItem.addons || []).map(a => String(a.addon_id)) : []
         );
         if (p.sizes.length) {
             modalState.sizeId = existingItem && existingItem.size_id
-                ? parseInt(existingItem.size_id, 10)
-                : p.sizes[0].size_id;
+                ? String(existingItem.size_id)
+                : String(p.sizes[0].size_id);
         } else {
             modalState.sizeId = null;
         }
@@ -1002,7 +1002,7 @@ require_once __DIR__ . '/../includes/header.php';
             }).join('');
             sizesList.querySelectorAll('.size-option').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    modalState.sizeId = parseInt(btn.dataset.sizeId, 10);
+                    modalState.sizeId = String(btn.dataset.sizeId || '');
                     sizesList.querySelectorAll('.size-option').forEach(b => {
                         const sel = b === btn;
                         b.className = 'size-option flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ' +
@@ -1104,7 +1104,7 @@ require_once __DIR__ . '/../includes/header.php';
     document.querySelectorAll('.product-card').forEach(card => {
         card.addEventListener('click', async e => {
             const quickBtn = e.target.closest('.quick-add-btn');
-            const pid = parseInt(card.dataset.productId, 10);
+            const pid = String(card.dataset.productId || '');
             if (quickBtn) {
                 e.stopPropagation();
                 quickBtn.disabled = true;

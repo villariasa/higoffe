@@ -9,7 +9,7 @@ $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $cafe_id = (int) ($_POST['cafe_id'] ?? 0);
+    $cafe_id = trim((string) ($_POST['cafe_id'] ?? ''));
     $cafeModel->setVerified($cafe_id, ($_POST['action'] ?? '') === 'verify');
 }
 
@@ -38,7 +38,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <td class="px-4 py-3">
                         <div class="flex items-center gap-2.5">
                             <?php render_avatar($c['logo_url'] ?? null, $c['cafe_name'], 'w-8 h-8'); ?>
-                            <a href="/cafes/view.php?id=<?= (int) $c['cafe_id'] ?>" class="font-bold text-stone-900 hover:text-accent"><?= htmlspecialchars($c['cafe_name'], ENT_QUOTES, 'UTF-8') ?></a>
+                            <a href="/cafes/view.php?id=<?= (string) $c['cafe_id'] ?>" class="font-bold text-stone-900 hover:text-accent"><?= htmlspecialchars($c['cafe_name'], ENT_QUOTES, 'UTF-8') ?></a>
                         </div>
                     </td>
                     <td class="hidden px-4 py-3 text-stone-500 md:table-cell"><?= htmlspecialchars($c['address'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
@@ -58,7 +58,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </td>
                     <td class="px-4 py-3 text-right">
                         <form method="post" class="inline" data-confirm="<?= $c['is_verified'] ? 'Remove verification from' : 'Verify' ?> this café?">
-                            <input type="hidden" name="cafe_id" value="<?= (int) $c['cafe_id'] ?>">
+                            <input type="hidden" name="cafe_id" value="<?= (string) $c['cafe_id'] ?>">
                             <input type="hidden" name="action" value="<?= $c['is_verified'] ? 'unverify' : 'verify' ?>">
                             <button type="submit" class="rounded-full border px-3 py-1 text-[11px] font-bold <?= $c['is_verified'] ? 'border-stone-300 text-stone-500 hover:bg-stone-50' : 'border-accent text-accent hover:bg-amber-50' ?>">
                                 <?= $c['is_verified'] ? 'Unverify' : 'Verify' ?>

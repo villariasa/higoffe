@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 $role = $_SESSION['role'] ?? '';
 if ($role !== 'customer' && $role !== 'seller') {
     http_response_code(403);

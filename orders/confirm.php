@@ -11,7 +11,7 @@ $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
-if (!$order || (int) $order['customer_user_id'] !== (int) $_SESSION['user_id']) {
+if (!$order || (string) $order['customer_user_id'] !== (string) $_SESSION['user_id']) {
     header("Location: /orders/customer_history.php");
     exit;
 }

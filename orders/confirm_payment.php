@@ -8,12 +8,12 @@ require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
-$order_id  = (int) ($_POST['order_id'] ?? 0);
+$order_id  = trim((string) ($_POST['order_id'] ?? ''));
 $return_to = (string) ($_POST['return_to'] ?? '');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
@@ -22,20 +22,20 @@ $is_ajax = (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequ
     || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
 
 $success = false;
-if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
-    $success = $orderModel->confirmPayment($order_id, (int) $_SESSION['user_id']);
+if ($order && $cafe && (string) $order['cafe_id'] === (string) $cafe['cafe_id']) {
+    $success = $orderModel->confirmPayment($order_id, (string) $_SESSION['user_id']);
     if ($success) {
         $amt = '₱' . number_format((float) $order['total_amount'], 2);
         $mid = (new Message($pdo))->createSystem(
-            (int) $order['conversation_id'],
-            (int) $_SESSION['user_id'],
+            (string) $order['conversation_id'],
+            (string) $_SESSION['user_id'],
             "Bayad na: {$amt} (Order #{$order_id} verified) ✓"
         );
-        (new Conversation($pdo))->touchLastMessageAt((int) $order['conversation_id'], $mid);
+        (new Conversation($pdo))->touchLastMessageAt((string) $order['conversation_id'], $mid);
         (new Notification($pdo))->create(
-            (int) $order['customer_user_id'],
+            (string) $order['customer_user_id'],
             "Payment confirmed for Order #{$order_id} ({$amt}).",
-            '/chat/conversation.php?id=' . (int) $order['conversation_id']
+            '/chat/conversation.php?id=' . (string) $order['conversation_id']
         );
     }
 }

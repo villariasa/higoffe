@@ -8,9 +8,10 @@
 require_once __DIR__ . '/session_bootstrap.php';
 higoffe_session_start();
 
-if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['user_id']) || ctype_digit((string) $_SESSION['user_id'])) {
     // Assumes the app is deployed at the web root. If deployed in a
     // subfolder, adjust this path (and the ones in header.php) to match.
+    $_SESSION = [];
     header("Location: /auth/login.php");
     exit;
 }

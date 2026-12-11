@@ -10,7 +10,7 @@ require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$conversation_id = (int) ($_GET['id'] ?? 0);
+$conversation_id = trim((string) ($_GET['id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $conversationModel = new Conversation($pdo);
@@ -21,7 +21,7 @@ if (!$conversation) {
     exit;
 }
 
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 $role = $_SESSION['role'];
 $is_peer = ($conversation['conversation_type'] ?? 'cafe') === 'peer';
 
@@ -67,9 +67,9 @@ $my_avatar = $me['avatar_url'] ?? null;
 $other_last_active_at = null;
 $other_profile_url = null;
 if ($is_peer) {
-    $other_uid = ((int) $conversation['customer_user_id'] === $user_id)
-        ? (int) $conversation['peer_user_id']
-        : (int) $conversation['customer_user_id'];
+    $other_uid = ((string) $conversation['customer_user_id'] === $user_id)
+        ? (string) $conversation['peer_user_id']
+        : (string) $conversation['customer_user_id'];
     $other = $userModel->getById($other_uid);
     $other_name = $other['full_name'] ?? 'Friend';
     $other_avatar = $other['avatar_url'] ?? null;
@@ -78,21 +78,21 @@ if ($is_peer) {
     $back = '/chat/inbox.php';
 } elseif ($role === 'customer') {
     $cafeModel    = new Cafe($pdo);
-    $other        = $cafeModel->getById((int) $conversation['cafe_id']);
+    $other        = $cafeModel->getById((string) $conversation['cafe_id']);
     $other_name   = $other['cafe_name'] ?? 'Café';
     $other_avatar = $other['logo_url'] ?? null;
-    $other_profile_url = '/cafes/view.php?id=' . (int) $conversation['cafe_id'];
+    $other_profile_url = '/cafes/view.php?id=' . (string) $conversation['cafe_id'];
     if (!empty($conversation['assigned_seller_user_id'])) {
-        $seller_row = $userModel->getById((int) $conversation['assigned_seller_user_id']);
+        $seller_row = $userModel->getById((string) $conversation['assigned_seller_user_id']);
         $other_last_active_at = $seller_row['last_active_at'] ?? null;
     }
     $back = '/chat/inbox.php';
 } else {
-    $other        = $userModel->getById((int) $conversation['customer_user_id']);
+    $other        = $userModel->getById((string) $conversation['customer_user_id']);
     $other_name   = $other['full_name'] ?? 'Customer';
     $other_avatar = $other['avatar_url'] ?? null;
     $other_last_active_at = $other['last_active_at'] ?? null;
-    $other_profile_url = '/profile/view.php?id=' . (int) $conversation['customer_user_id'];
+    $other_profile_url = '/profile/view.php?id=' . (string) $conversation['customer_user_id'];
     $back = '/queue/index.php';
 }
 
@@ -109,16 +109,16 @@ if (!$is_peer) {
         $latest_order_sig = $ls_row['order_id'] . ':' . $ls_row['status_label'] . ':' . ($ls_row['payment_status'] ?? 'unpaid');
     }
 }
-$past_orders_list  = (!$is_peer && $role === 'customer') ? $orderModel->getPastForConversation($conversation_id, $active_order_stub ? (int) $active_order_stub['order_id'] : 0, 1) : [];
+$past_orders_list  = (!$is_peer && $role === 'customer') ? $orderModel->getPastForConversation($conversation_id, $active_order_stub ? (string) $active_order_stub['order_id'] : 0, 1) : [];
 $last_past_order   = $past_orders_list[0] ?? null;
 
 $batch_order_ids = [];
 if ($active_order_stub && !empty($active_order_stub['order_id'])) {
-    $batch_order_ids[] = (int) $active_order_stub['order_id'];
+    $batch_order_ids[] = (string) $active_order_stub['order_id'];
 }
 foreach ($messages as $msg_row) {
     if (($msg_row['message_type'] ?? '') === 'order_card' && empty($msg_row['is_deleted']) && !empty($msg_row['order_id'])) {
-        $batch_order_ids[] = (int) $msg_row['order_id'];
+        $batch_order_ids[] = (string) $msg_row['order_id'];
     }
 }
 $orders_by_id = !empty($batch_order_ids) ? $orderModel->getWithItemsBatch($batch_order_ids) : [];
@@ -194,7 +194,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php icon('receipt', 'w-4 h-4 shrink-0 text-accent'); ?>
                     <span id="mobile-live-order-text" class="truncate">
                         <?php if ($active_order_stub): ?>
-                            Order #<?= (int) $active_order_stub['order_id'] ?> &middot; <?= htmlspecialchars($active_order_stub['status_label'], ENT_QUOTES, 'UTF-8') ?> &middot; &#8369;<?= number_format((float) $active_order_stub['total_amount'], 2) ?>
+                            Order #<?= (string) $active_order_stub['order_id'] ?> &middot; <?= htmlspecialchars($active_order_stub['status_label'], ENT_QUOTES, 'UTF-8') ?> &middot; &#8369;<?= number_format((float) $active_order_stub['total_amount'], 2) ?>
                         <?php endif; ?>
                     </span>
                 </span>
@@ -241,8 +241,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <button type="button" class="ctx-chip shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink" data-msg="Pickup po!">Pickup</button>
                 <button type="button" class="ctx-chip shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted hover:border-accent hover:text-ink" data-msg="Delivery po, please.">Delivery</button>
                 <?php if ($last_past_order): ?>
-                    <a href="/orders/reorder.php?order_id=<?= (int) $last_past_order['order_id'] ?>" class="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-accent hover:border-accent">
-                        &#x21bb; Same as last (#<?= (int) $last_past_order['order_id'] ?>)
+                    <a href="/orders/reorder.php?order_id=<?= (string) $last_past_order['order_id'] ?>" class="shrink-0 rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-accent hover:border-accent">
+                        &#x21bb; Same as last (#<?= (string) $last_past_order['order_id'] ?>)
                     </a>
                 <?php endif; ?>
             </div>
@@ -375,8 +375,8 @@ require_once __DIR__ . '/../includes/header.php';
 (function () {
     const list           = document.getElementById('message-list');
     const conversationId = list.dataset.conversationId;
-    let afterId          = parseInt(list.dataset.afterId, 10) || 0;
-    const myUserId       = <?= (int) $user_id ?>;
+    let afterId          = list.dataset.afterId || '';
+    const myUserId       = <?= (string) $user_id ?>;
     const myName         = <?= json_encode($my_name) ?>;
     const myAvatar       = <?= json_encode($my_avatar) ?>;
     const otherName      = <?= json_encode($other_name) ?>;
@@ -398,7 +398,7 @@ require_once __DIR__ . '/../includes/header.php';
         workerUrl: <?= json_encode($upload_auth['worker_url']) ?>,
         token:     <?= json_encode($upload_auth['token']) ?>,
         expiry:    <?= (int) $upload_auth['expiry'] ?>,
-        userId:    <?= (int) $upload_auth['user_id'] ?>,
+        userId:    <?= (string) $upload_auth['user_id'] ?>,
         scope:     <?= json_encode($upload_auth['scope']) ?>,
     };
 
@@ -587,8 +587,9 @@ require_once __DIR__ . '/../includes/header.php';
     function updateReadReceipt(otherReadId) {
         list.querySelectorAll('.seen-label').forEach(el => el.remove());
         if (!otherReadId) return;
-        const mine = Array.from(list.querySelectorAll('[data-mine="1"]')).filter(el => parseInt(el.dataset.messageId, 10) <= otherReadId);
-        const last = mine[mine.length - 1];
+        const mine = Array.from(list.querySelectorAll('[data-mine="1"]'));
+        const idx = mine.findIndex(el => String(el.dataset.messageId) === String(otherReadId));
+        const last = idx >= 0 ? mine[idx] : null;
         if (!last) return;
         const seen = document.createElement('span');
         seen.className = 'seen-label mt-0.5 mr-9 text-[10px] text-muted';
@@ -619,11 +620,11 @@ require_once __DIR__ . '/../includes/header.php';
             let appended = 0;
             rows.forEach(m => {
                 if (m.message_id && list.querySelector('[data-message-id="' + m.message_id + '"]')) {
-                    afterId = Math.max(afterId, m.message_id);
+                    afterId = String(m.message_id);
                     return;
                 }
                 list.appendChild(renderBubble(m));
-                afterId = Math.max(afterId, m.message_id);
+                if (m.message_id) afterId = String(m.message_id);
                 appended++;
             });
             syncAllReactions(data.reactions || {});
@@ -903,7 +904,7 @@ require_once __DIR__ . '/../includes/header.php';
                 body: 'message_id=' + encodeURIComponent(mid)
             });
             const data = await res.json();
-            if (data.ok) syncDeletedMessages([parseInt(mid, 10)]);
+            if (data.ok) syncDeletedMessages([String(mid)]);
             return;
         }
         const jumpBtn = e.target.closest('.reply-jump-btn');
@@ -997,8 +998,8 @@ require_once __DIR__ . '/../includes/header.php';
             if (!res.ok || !data || !data.success || !data.message_id) {
                 throw new Error('Send failed');
             }
-            const realId = Number(data.message_id);
-            afterId = Math.max(afterId, realId);
+            const realId = String(data.message_id);
+            afterId = realId;
             const existing = list.querySelector('[data-message-id="' + realId + '"]');
             if (existing && existing !== optimisticEl) {
                 optimisticEl.remove();

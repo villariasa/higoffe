@@ -9,7 +9,7 @@ require_role('seller');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 if (!$cafe) {
     header("Location: /cafes/profile.php");
@@ -30,13 +30,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Invalid image URL.';
     } else {
         $productModel = new Product($pdo);
-        $product_id = $productModel->create((int) $cafe['cafe_id'], $product_name, $description, $base_price, $image_url);
+        $product_id = $productModel->create((string) $cafe['cafe_id'], $product_name, $description, $base_price, $image_url);
         header("Location: /menu/edit.php?id={$product_id}");
         exit;
     }
 }
 
-$upload_auth = Uploads::issueToken((int) $_SESSION['user_id'], 'product');
+$upload_auth = Uploads::issueToken((string) $_SESSION['user_id'], 'product');
 
 $page_title = 'Add product';
 $back_url = '/menu/index.php';

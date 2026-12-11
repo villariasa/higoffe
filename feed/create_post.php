@@ -12,7 +12,7 @@ $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
 $own_cafe = null;
 if ($_SESSION['role'] === 'seller') {
-    $own_cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+    $own_cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 }
 $all_cafes = $cafeModel->getAll();
 
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tagged_cafe_id = 0;
     }
     if ($tagged_cafe_id === 0 && $tag_product) {
-        $tagged_cafe_id = (int) $tag_product['cafe_id'];
+        $tagged_cafe_id = (string) $tag_product['cafe_id'];
     }
 
     if ($post_type === 'sip' && $video_url === '') {
@@ -84,8 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $postModel = new Post($pdo);
         $new_post_id = $postModel->create(
-            (int) $_SESSION['user_id'],
-            $post_as_cafe ? (int) $own_cafe['cafe_id'] : null,
+            (string) $_SESSION['user_id'],
+            $post_as_cafe ? (string) $own_cafe['cafe_id'] : null,
             $caption,
             $image_urls,
             $tag_product_id > 0 ? $tag_product_id : null,
@@ -113,8 +113,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$upload_auth     = Uploads::issueToken((int) $_SESSION['user_id'], 'post');
-$sip_upload_auth = Uploads::issueToken((int) $_SESSION['user_id'], 'sip');
+$upload_auth     = Uploads::issueToken((string) $_SESSION['user_id'], 'post');
+$sip_upload_auth = Uploads::issueToken((string) $_SESSION['user_id'], 'sip');
 
 $page_title = 'Share a Moment';
 $back_url = '/feed/index.php';

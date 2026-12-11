@@ -6,11 +6,11 @@ require_once __DIR__ . '/../models/PostComment.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$post_id = (int) ($_GET['id'] ?? 0);
+$post_id = trim((string) ($_GET['id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $postModel = new Post($pdo);
-$post = $postModel->getByIdWithMeta((int) $_SESSION['user_id'], $post_id);
+$post = $postModel->getByIdWithMeta((string) $_SESSION['user_id'], $post_id);
 
 if (!$post) {
     header("Location: /feed/index.php");
@@ -31,7 +31,7 @@ require_once __DIR__ . '/../includes/header.php';
     <article class="bg-white px-4 py-3 lg:rounded-2xl lg:border lg:border-stone-100 lg:p-5">
         <div class="flex items-center gap-2.5">
             <?php if ($is_cafe_post): ?>
-                <a href="/cafes/view.php?id=<?= (int) $post['cafe_id'] ?>" class="flex min-w-0 items-center gap-2.5">
+                <a href="/cafes/view.php?id=<?= (string) $post['cafe_id'] ?>" class="flex min-w-0 items-center gap-2.5">
                     <?php render_avatar($post['logo_url'] ?? null, $post['cafe_name']); ?>
                     <div class="min-w-0">
                         <p class="flex items-center gap-1 truncate text-[13px] font-bold text-stone-900">
@@ -42,7 +42,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </a>
             <?php else: ?>
-                <a href="/profile/view.php?id=<?= (int) $post['author_user_id'] ?>" class="flex min-w-0 items-center gap-2.5">
+                <a href="/profile/view.php?id=<?= (string) $post['author_user_id'] ?>" class="flex min-w-0 items-center gap-2.5">
                     <?php render_avatar($post['author_avatar_url'] ?? null, $post['author_name']); ?>
                     <div class="min-w-0">
                         <p class="truncate text-[13px] font-bold text-stone-900"><?= htmlspecialchars($post['author_name'], ENT_QUOTES, 'UTF-8') ?></p>
@@ -94,7 +94,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-[13px] text-stone-400">No comments yet — be the first.</p>
             <?php endif; ?>
         </div>
-        <form class="comment-form mt-2 flex gap-2" data-post-id="<?= (int) $post['post_id'] ?>">
+        <form class="comment-form mt-2 flex gap-2" data-post-id="<?= (string) $post['post_id'] ?>">
             <input type="text" placeholder="Add a comment..." maxlength="500" class="comment-input flex-1 rounded-full border border-stone-200 bg-cream px-3 py-1.5 text-[13px] focus:border-coffee focus:outline-none">
             <button type="submit" aria-label="Send comment" class="text-accent"><?php icon('paper-airplane', 'w-5 h-5'); ?></button>
         </form>
@@ -103,7 +103,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
 document.getElementById('copy-link-btn').addEventListener('click', function () {
-    navigator.clipboard.writeText(window.location.origin + '/feed/post.php?id=<?= (int) $post['post_id'] ?>').then(function () {
+    navigator.clipboard.writeText(window.location.origin + '/feed/post.php?id=<?= (string) $post['post_id'] ?>').then(function () {
         window.higoffeToast('Link copied!');
     }, function () {
         window.higoffeToast('Could not copy the link.', 'error');

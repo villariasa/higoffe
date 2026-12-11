@@ -38,12 +38,18 @@ class Post {
     }
 
     private function excludeClause(array $exclude_ids): string {
-        $cleanEx = array_values(array_unique(array_filter(array_map('intval', $exclude_ids), fn($id) => $id > 0)));
+        $cleanEx = [];
+        foreach ($exclude_ids as $id) {
+            $id = trim((string) $id);
+            if (IdGenerator::isValid($id)) {
+                $cleanEx[$id] = $this->pdo->quote($id);
+            }
+        }
         return !empty($cleanEx) ? ' AND p.post_id NOT IN (' . implode(',', $cleanEx) . ')' : '';
     }
 
     // Main social feed — optionally filtered to one café or one author.
-    public function getFeed(int $viewer_user_id, ?int $only_cafe_id = null, ?int $only_author_id = null, int $limit = 30) {
+    public function getFeed(string $viewer_user_id, ?string $only_cafe_id = null, ?string $only_author_id = null, int $limit = 30) {
         $sql = $this->baseSelect();
         $params = ["viewer_user_id" => $viewer_user_id, "viewer_saved" => $viewer_user_id];
         $conditions = ["p.is_deleted = FALSE"];
@@ -67,7 +73,7 @@ class Post {
 
     // "For You" discovery feed: keeps brand-new posts (< 2 hours) near the top,
     // randomizes the rest, and skips recently seen $exclude_ids.
-    public function getDiscoveryFeed(int $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
+    public function getDiscoveryFeed(string $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
         $base = $this->baseSelect() . "
                 WHERE p.is_deleted = FALSE
                   AND (p.visibility = 'public' OR p.author_user_id = :viewer_vis)";
@@ -92,7 +98,7 @@ class Post {
     }
 
     // "Following" feed: posts by people or cafés the viewer follows (plus own posts).
-    public function getFollowingFeed(int $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
+    public function getFollowingFeed(string $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
         $exClause = $this->excludeClause($exclude_ids);
         $sql = $this->baseSelect() . "
                 WHERE p.is_deleted = FALSE
@@ -120,7 +126,7 @@ class Post {
     }
 
     // "Nearby" feed: posts from or tagged at cafés with coordinates, sorted by distance.
-    public function getNearbyFeed(int $viewer_user_id, float $lat, float $lng, int $limit = 25, array $exclude_ids = []): array {
+    public function getNearbyFeed(string $viewer_user_id, float $lat, float $lng, int $limit = 25, array $exclude_ids = []): array {
         $exClause = $this->excludeClause($exclude_ids);
         $distExpr = "(6371 * acos(
             LEAST(1.0, GREATEST(-1.0,
@@ -150,7 +156,7 @@ class Post {
     }
 
     // "Sips" feed: short 15s coffee-break videos, newest first.
-    public function getSipsFeed(int $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
+    public function getSipsFeed(string $viewer_user_id, int $limit = 25, array $exclude_ids = []): array {
         $exClause = $this->excludeClause($exclude_ids);
         $sql = $this->baseSelect() . "
                 WHERE p.is_deleted = FALSE
@@ -168,7 +174,7 @@ class Post {
     }
 
     // Single post with full metadata — used by feed/post.php.
-    public function getByIdWithMeta(int $viewer_user_id, int $post_id) {
+    public function getByIdWithMeta(string $viewer_user_id, string $post_id) {
         $sql = $this->baseSelect() . " WHERE p.post_id = :post_id AND p.is_deleted = FALSE";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([
@@ -179,7 +185,7 @@ class Post {
         return $stmt->fetch();
     }
 
-    public function getById(int $post_id) {
+    public function getById(string $post_id) {
         $sql = "SELECT * FROM posts WHERE post_id = :post_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["post_id" => $post_id]);
@@ -187,21 +193,21 @@ class Post {
     }
 
     public function create(
-        int $author_user_id,
-        ?int $cafe_id,
+        string $author_user_id,
+        ?string $cafe_id,
         string $caption,
         array $image_urls,
-        ?int $product_id = null,
-        ?int $tagged_cafe_id = null,
+        ?string $product_id = null,
+        ?string $tagged_cafe_id = null,
         string $visibility = 'public',
         string $post_type = 'moment',
         ?string $video_url = null,
         ?int $video_duration = null,
         ?string $brew_tag = null
-    ) {
+    ): string {
         $visibility = $visibility === 'cafe_only' ? 'cafe_only' : 'public';
         $post_type  = $post_type === 'sip' ? 'sip' : 'moment';
-        $post_id = IdGenerator::next($this->pdo, 'posts', 'post_id');
+        $post_id = IdGenerator::ulid();
         $cover_image = $image_urls[0] ?? '';
         $sql = "INSERT INTO posts (post_id, author_user_id, cafe_id, tagged_cafe_id, product_id, visibility, caption, image_url, post_type, video_url, video_duration, brew_tag)
                 VALUES (:post_id, :author_user_id, :cafe_id, :tagged_cafe_id, :product_id, :visibility, :caption, :image_url, :post_type, :video_url, :video_duration, :brew_tag)";
@@ -209,9 +215,9 @@ class Post {
         $stmt->execute([
             "post_id"        => $post_id,
             "author_user_id" => $author_user_id,
-            "cafe_id"        => $cafe_id,
-            "tagged_cafe_id" => $tagged_cafe_id,
-            "product_id"     => $product_id,
+            "cafe_id"        => $cafe_id ?: null,
+            "tagged_cafe_id" => $tagged_cafe_id ?: null,
+            "product_id"     => $product_id ?: null,
             "visibility"     => $visibility,
             "caption"        => $caption,
             "image_url"      => $cover_image,
@@ -228,7 +234,7 @@ class Post {
         return $post_id;
     }
 
-    public function delete(int $post_id) {
+    public function delete(string $post_id) {
         $sql = "UPDATE posts SET is_deleted = TRUE WHERE post_id = :post_id";
         $stmt = $this->pdo->prepare($sql);
         return $stmt->execute(["post_id" => $post_id]);

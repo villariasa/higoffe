@@ -18,7 +18,7 @@ function render_image_upload_field(array $auth, string $name, string $label, str
          data-worker-url="<?= htmlspecialchars($auth['worker_url'], ENT_QUOTES, 'UTF-8') ?>"
          data-token="<?= htmlspecialchars((string) $auth['token'], ENT_QUOTES, 'UTF-8') ?>"
          data-expiry="<?= (int) $auth['expiry'] ?>"
-         data-user-id="<?= (int) $auth['user_id'] ?>"
+         data-user-id="<?= (string) $auth['user_id'] ?>"
          data-max-mb="<?= $max_mb ?>"
          data-scope="<?= htmlspecialchars($auth['scope'], ENT_QUOTES, 'UTF-8') ?>"
          <?= $crop_aspect === false ? 'data-no-crop="1"' : '' ?>

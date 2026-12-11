@@ -9,17 +9,17 @@ require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/image_upload_field.php';
 require_role('seller');
 
-$product_id = (int) ($_GET['id'] ?? 0);
+$product_id = trim((string) ($_GET['id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 $productModel = new Product($pdo);
 $product = $productModel->getById($product_id);
 
 // Ownership check — a seller can only edit their own café's products.
-if (!$cafe || !$product || (int) $product['cafe_id'] !== (int) $cafe['cafe_id']) {
+if (!$cafe || !$product || (string) $product['cafe_id'] !== (string) $cafe['cafe_id']) {
     header("Location: /menu/index.php");
     exit;
 }
@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $sizeModel->create($product_id, $size_label, $price_addon);
         }
     } elseif ($action === 'delete_size') {
-        $sizeModel->delete((int) ($_POST['size_id'] ?? 0));
+        $sizeModel->delete(trim((string) ($_POST['size_id'] ?? '')));
     } elseif ($action === 'add_addon') {
         $addon_label = (string) trim($_POST['addon_label'] ?? '');
         $addon_price = (float) ($_POST['addon_price'] ?? 0);
@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $addonModel->create($product_id, $addon_label, $addon_price);
         }
     } elseif ($action === 'delete_addon') {
-        $addonModel->delete((int) ($_POST['addon_id'] ?? 0));
+        $addonModel->delete(trim((string) ($_POST['addon_id'] ?? '')));
     }
 
     $product = $productModel->getById($product_id);
@@ -70,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $sizes = $sizeModel->getByProduct($product_id);
 $addons = $addonModel->getByProduct($product_id);
-$upload_auth = Uploads::issueToken((int) $_SESSION['user_id'], 'product');
+$upload_auth = Uploads::issueToken((string) $_SESSION['user_id'], 'product');
 
 $page_title = 'Edit product';
 $back_url = '/menu/index.php';
@@ -117,7 +117,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <span><?= htmlspecialchars($size['size_label'], ENT_QUOTES, 'UTF-8') ?> <span class="text-stone-400">(+&#8369;<?= number_format((float) $size['price_addon'], 2) ?>)</span></span>
                     <form method="post">
                         <input type="hidden" name="action" value="delete_size">
-                        <input type="hidden" name="size_id" value="<?= (int) $size['size_id'] ?>">
+                        <input type="hidden" name="size_id" value="<?= (string) $size['size_id'] ?>">
                         <button type="submit" class="text-xs font-semibold text-red-500">Remove</button>
                     </form>
                 </li>
@@ -140,7 +140,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <span><?= htmlspecialchars($addon['addon_label'], ENT_QUOTES, 'UTF-8') ?> <span class="text-stone-400">(+&#8369;<?= number_format((float) $addon['addon_price'], 2) ?>)</span></span>
                     <form method="post">
                         <input type="hidden" name="action" value="delete_addon">
-                        <input type="hidden" name="addon_id" value="<?= (int) $addon['addon_id'] ?>">
+                        <input type="hidden" name="addon_id" value="<?= (string) $addon['addon_id'] ?>">
                         <button type="submit" class="text-xs font-semibold text-red-500">Remove</button>
                     </form>
                 </li>

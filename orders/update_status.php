@@ -8,13 +8,13 @@ require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
-$order_id  = (int) ($_POST['order_id'] ?? 0);
+$order_id  = trim((string) ($_POST['order_id'] ?? ''));
 $to_label  = (string) ($_POST['to_label'] ?? $_POST['to_status'] ?? '');
 $return_to = (string) ($_POST['return_to'] ?? '');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
@@ -23,8 +23,8 @@ $is_ajax = (strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequ
     || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
 
 $success = false;
-if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
-    $success = $orderModel->transition($order_id, $order['status_label'], $to_label, (int) $_SESSION['user_id']);
+if ($order && $cafe && (string) $order['cafe_id'] === (string) $cafe['cafe_id']) {
+    $success = $orderModel->transition($order_id, $order['status_label'], $to_label, (string) $_SESSION['user_id']);
     if ($success) {
         $statusMessages = [
             'Confirmed'        => 'Your order has been confirmed!',
@@ -36,9 +36,9 @@ if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
         ];
         $msg = $statusMessages[$to_label] ?? "Order status updated to {$to_label}.";
         (new Notification($pdo))->create(
-            (int) $order['customer_user_id'],
+            (string) $order['customer_user_id'],
             $msg,
-            '/chat/conversation.php?id=' . (int) $order['conversation_id']
+            '/chat/conversation.php?id=' . (string) $order['conversation_id']
         );
 
         // Key-step system bubbles in the conversation (skip Preparing to avoid spam)
@@ -50,8 +50,8 @@ if ($order && $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id']) {
             'Cancelled'        => "Order #{$order_id} was cancelled.",
         ];
         if (isset($chatBubbles[$to_label])) {
-            $mid = (new Message($pdo))->createSystem((int) $order['conversation_id'], (int) $_SESSION['user_id'], $chatBubbles[$to_label]);
-            (new Conversation($pdo))->touchLastMessageAt((int) $order['conversation_id'], $mid);
+            $mid = (new Message($pdo))->createSystem((string) $order['conversation_id'], (string) $_SESSION['user_id'], $chatBubbles[$to_label]);
+            (new Conversation($pdo))->touchLastMessageAt((string) $order['conversation_id'], $mid);
         }
     }
 }

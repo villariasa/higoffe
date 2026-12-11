@@ -26,7 +26,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
             <?php endif; ?>
         </p>
     </div>
-    <a href="/chat/conversation.php?id=<?= (int) $order['conversation_id'] ?>" class="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-3.5 py-1.5 text-xs font-bold text-stone-700 hover:border-accent hover:text-accent">
+    <a href="/chat/conversation.php?id=<?= (string) $order['conversation_id'] ?>" class="inline-flex items-center gap-1.5 rounded-full border border-stone-200 px-3.5 py-1.5 text-xs font-bold text-stone-700 hover:border-accent hover:text-accent">
         <?php icon('chat-bubble', 'w-3.5 h-3.5'); ?> Open chat
     </a>
 </div>
@@ -93,30 +93,30 @@ require_once __DIR__ . '/../config/PayMongo.php';
             <?php endif; ?>
             <?php if (PayMongo::isConfigured()): ?>
                 <?php $saved_qr = (string) ($_SESSION['paymongo_qr_' . $order_id] ?? ''); ?>
-                <div id="higoffe-qrph-box-<?= (int) $order_id ?>" class="mb-4 space-y-2.5">
+                <div id="higoffe-qrph-box-<?= (string) $order_id ?>" class="mb-4 space-y-2.5">
                     <button
                         type="button"
-                        data-qrph-order="<?= (int) $order_id ?>"
-                        id="higoffe-qrph-btn-<?= (int) $order_id ?>"
+                        data-qrph-order="<?= (string) $order_id ?>"
+                        id="higoffe-qrph-btn-<?= (string) $order_id ?>"
                         class="<?= $saved_qr !== '' ? 'hidden ' : '' ?>w-full rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white transition hover:bg-stone-800 active:opacity-80 disabled:opacity-50"
                     >
                         Pay via QR Ph (GCash / Maya / Bank)
                     </button>
-                    <div id="higoffe-qrph-panel-<?= (int) $order_id ?>" class="<?= $saved_qr !== '' ? '' : 'hidden ' ?>rounded-xl border border-stone-200 bg-stone-50 p-4 text-center">
+                    <div id="higoffe-qrph-panel-<?= (string) $order_id ?>" class="<?= $saved_qr !== '' ? '' : 'hidden ' ?>rounded-xl border border-stone-200 bg-stone-50 p-4 text-center">
                         <p class="text-xs font-bold uppercase tracking-wide text-stone-500">Scan to pay &#8369;<?= number_format((float) $order['total_amount'], 2) ?></p>
-                        <img id="higoffe-qrph-img-<?= (int) $order_id ?>" src="<?= htmlspecialchars($saved_qr, ENT_QUOTES, 'UTF-8') ?>" alt="QR Ph Code" class="mx-auto mt-3 h-52 w-52 rounded-lg border border-stone-200 bg-white p-2 object-contain" />
+                        <img id="higoffe-qrph-img-<?= (string) $order_id ?>" src="<?= htmlspecialchars($saved_qr, ENT_QUOTES, 'UTF-8') ?>" alt="QR Ph Code" class="mx-auto mt-3 h-52 w-52 rounded-lg border border-stone-200 bg-white p-2 object-contain" />
                         <p class="mt-2.5 text-[11px] text-stone-500">Open GCash, Maya, or your banking app and scan this QR Ph code. Waiting for payment confirmation...</p>
                         <?php if (PayMongo::isTestMode()): ?>
                             <button
                                 type="button"
-                                data-qrph-sim="<?= (int) $order_id ?>"
+                                data-qrph-sim="<?= (string) $order_id ?>"
                                 class="mt-3 w-full rounded-lg border border-amber-300 bg-amber-50 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 active:opacity-80 disabled:opacity-50"
                             >
                                 Test Mode: Simulate QR Payment
                             </button>
                         <?php endif; ?>
                     </div>
-                    <p id="higoffe-qrph-err-<?= (int) $order_id ?>" class="hidden rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600"></p>
+                    <p id="higoffe-qrph-err-<?= (string) $order_id ?>" class="hidden rounded-xl bg-red-50 px-3 py-2 text-xs font-medium text-red-600"></p>
                 </div>
                 <script>
                 (function () {
@@ -137,7 +137,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
                         }, 3000);
                     }
                     <?php if ($saved_qr !== ''): ?>
-                    startPoll(<?= (int) $order_id ?>);
+                    startPoll(<?= (string) $order_id ?>);
                     <?php endif; ?>
                     if (window.__higoffeQrPhBound) return;
                     window.__higoffeQrPhBound = true;
@@ -205,7 +205,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
                 </div>
             <?php endif; ?>
             <form method="post" action="/orders/submit_payment.php" class="space-y-3">
-                <input type="hidden" name="order_id" value="<?= (int) $order_id ?>">
+                <input type="hidden" name="order_id" value="<?= (string) $order_id ?>">
                 <?php render_image_upload_field($upload_auth, 'proof_url', 'Upload payment screenshot (GCash / bank transfer)', '', 5, false); ?>
                 <button type="submit" class="w-full rounded-xl bg-accent py-2.5 text-sm font-bold text-white active:opacity-80 disabled:opacity-50">Submit payment proof</button>
             </form>
@@ -219,7 +219,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
         <?php endif; ?>
         <?php if ($is_owner_seller): ?>
             <form method="post" action="/orders/confirm_payment.php">
-                <input type="hidden" name="order_id" value="<?= (int) $order_id ?>">
+                <input type="hidden" name="order_id" value="<?= (string) $order_id ?>">
                 <button type="submit" class="w-full rounded-xl bg-accent py-2.5 text-sm font-bold text-white active:opacity-80">Confirm payment</button>
             </form>
         <?php else: ?>
@@ -237,7 +237,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
         <div class="flex flex-wrap gap-2">
             <?php foreach ($next_statuses as $status): ?>
                 <form method="post" action="/orders/update_status.php">
-                    <input type="hidden" name="order_id" value="<?= (int) $order_id ?>">
+                    <input type="hidden" name="order_id" value="<?= (string) $order_id ?>">
                     <input type="hidden" name="to_label" value="<?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>">
                     <button type="submit" class="rounded-full <?= $status === 'Cancelled' ? 'border border-red-300 text-red-500' : 'bg-coffee text-white' ?> px-4 py-2 text-xs font-bold active:opacity-80">
                         <?= htmlspecialchars($status, ENT_QUOTES, 'UTF-8') ?>
@@ -248,7 +248,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
     </div>
 <?php elseif ($role === 'customer' && $order['status_label'] === 'Pending'): ?>
     <form method="post" action="/orders/confirm.php" data-confirm="Cancel this order?">
-        <input type="hidden" name="order_id" value="<?= (int) $order_id ?>">
+        <input type="hidden" name="order_id" value="<?= (string) $order_id ?>">
         <input type="hidden" name="action" value="cancel">
         <button type="submit" class="w-full rounded-xl border border-red-300 bg-white py-2.5 text-sm font-bold text-red-500 active:bg-red-50">Cancel order</button>
     </form>

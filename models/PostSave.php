@@ -10,7 +10,7 @@ class PostSave {
      * Toggle save/bookmark for this user on a post.
      * Returns true if now saved, false if unsaved.
      */
-    public function toggle(int $post_id, int $user_id): bool {
+    public function toggle(string $post_id, string $user_id): bool {
         $check = $this->pdo->prepare("SELECT 1 FROM post_saves WHERE post_id = :post_id AND user_id = :user_id");
         $check->execute(["post_id" => $post_id, "user_id" => $user_id]);
         if ($check->fetchColumn()) {
@@ -24,7 +24,7 @@ class PostSave {
         return true;
     }
 
-    public function countForPost(int $post_id): int {
+    public function countForPost(string $post_id): int {
         $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM post_saves WHERE post_id = :post_id");
         $stmt->execute(["post_id" => $post_id]);
         return (int) $stmt->fetchColumn();

@@ -19,7 +19,7 @@ if (!in_array($pref, ['system', 'light', 'dark'], true)) {
 }
 
 $pdo = (new Database())->connect();
-$ok = (new User($pdo))->setThemePref((int) $_SESSION['user_id'], $pref);
+$ok = (new User($pdo))->setThemePref((string) $_SESSION['user_id'], $pref);
 if ($ok) {
     $_SESSION['theme_pref'] = $pref;
 }

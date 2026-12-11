@@ -76,7 +76,7 @@ $unread_messages = 0;
 $theme_pref = $_SESSION['theme_pref'] ?? 'system';
 
 if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
-    $uid = (int) $_SESSION['user_id'];
+    $uid = (string) $_SESSION['user_id'];
     $cache_stale = empty($_SESSION['badge_cache_at']) || (time() - (int) $_SESSION['badge_cache_at']) > 15;
     if ($cache_stale || strpos($current_path, '/notifications') === 0 || strpos($current_path, '/chat/') === 0) {
         require_once __DIR__ . '/../models/Notification.php';
@@ -180,7 +180,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
     <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
     <?php if ($is_app_user): ?>
-        <script>window.HIGOFFE_USER_ID = <?= (int) $_SESSION['user_id'] ?>;</script>
+        <script>window.HIGOFFE_USER_ID = <?= (string) $_SESSION['user_id'] ?>;</script>
     <?php endif; ?>
     <style>
         :root {

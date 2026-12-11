@@ -7,8 +7,8 @@ require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('customer');
 
-$cafe_id    = (int) ($_GET['cafe_id'] ?? 0);
-$product_id = (int) ($_GET['product_id'] ?? 0);
+$cafe_id    = trim((string) ($_GET['cafe_id'] ?? ''));
+$product_id = trim((string) ($_GET['product_id'] ?? ''));
 
 if (!$cafe_id) {
     header('Location: /cafes/discover.php');
@@ -17,7 +17,7 @@ if (!$cafe_id) {
 
 $pdo  = (new Database())->connect();
 $conv = new Conversation($pdo);
-$conversation_id = $conv->startOrReuse((int) $_SESSION['user_id'], $cafe_id);
+$conversation_id = $conv->startOrReuse((string) $_SESSION['user_id'], $cafe_id);
 
 $redirect = '/orders/create_order_card.php?conversation_id=' . $conversation_id;
 if ($product_id) {

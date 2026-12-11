@@ -14,22 +14,22 @@ class Cafe {
         $this->pdo = $pdo;
     }
 
-    public function getById(int $cafe_id) {
+    public function getById(string $cafe_id) {
         $sql = "SELECT c.*" . self::RATING_COLS . " FROM cafes c WHERE c.cafe_id = :cafe_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["cafe_id" => $cafe_id]);
         return $stmt->fetch();
     }
 
-    public function getByOwner(int $owner_user_id) {
+    public function getByOwner(string $owner_user_id) {
         $sql = "SELECT * FROM cafes WHERE owner_user_id = :owner_user_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["owner_user_id" => $owner_user_id]);
         return $stmt->fetch();
     }
 
-    public function create(int $owner_user_id, string $cafe_name, string $description, string $address, ?float $latitude = null, ?float $longitude = null) {
-        $cafe_id = IdGenerator::next($this->pdo, 'cafes', 'cafe_id');
+    public function create(string $owner_user_id, string $cafe_name, string $description, string $address, ?float $latitude = null, ?float $longitude = null): string {
+        $cafe_id = IdGenerator::ulid();
         $sql = "INSERT INTO cafes (cafe_id, owner_user_id, cafe_name, description, address, latitude, longitude)
                 VALUES (:cafe_id, :owner_user_id, :cafe_name, :description, :address, :latitude, :longitude)";
         $stmt = $this->pdo->prepare($sql);
@@ -45,7 +45,7 @@ class Cafe {
         return $cafe_id;
     }
 
-    public function update(int $cafe_id, string $cafe_name, string $description, string $address, string $logo_url, string $cover_url, ?float $latitude = null, ?float $longitude = null) {
+    public function update(string $cafe_id, string $cafe_name, string $description, string $address, string $logo_url, string $cover_url, ?float $latitude = null, ?float $longitude = null) {
         $sql = "UPDATE cafes
                 SET cafe_name = :cafe_name, description = :description, address = :address,
                     logo_url = :logo_url, cover_url = :cover_url,
@@ -128,7 +128,7 @@ class Cafe {
         return $stmt->fetchAll();
     }
 
-    public function setVerified(int $cafe_id, bool $is_verified) {
+    public function setVerified(string $cafe_id, bool $is_verified) {
         $sql = "UPDATE cafes SET is_verified = :is_verified WHERE cafe_id = :cafe_id";
         $stmt = $this->pdo->prepare($sql);
         // pdo_pgsql turns PHP false into '' which Postgres rejects for

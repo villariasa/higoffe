@@ -9,8 +9,8 @@ require_once __DIR__ . '/includes/auth_check.php';
 $pdo = (new Database())->connect();
 $notificationModel = new Notification($pdo);
 
-$notifications = $notificationModel->getForUser((int) $_SESSION['user_id'], 8);
-$notificationModel->markAllRead((int) $_SESSION['user_id']);
+$notifications = $notificationModel->getForUser((string) $_SESSION['user_id'], 8);
+$notificationModel->markAllRead((string) $_SESSION['user_id']);
 
 header("Content-Type: application/json");
 echo json_encode(["notifications" => $notifications]);

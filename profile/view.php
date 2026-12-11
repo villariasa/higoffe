@@ -7,8 +7,8 @@ require_once __DIR__ . '/../models/PostImage.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$profile_user_id = (int) ($_GET['id'] ?? $_SESSION['user_id']);
-$viewer_id = (int) $_SESSION['user_id'];
+$profile_user_id = trim((string) ($_GET['id'] ?? $_SESSION['user_id']));
+$viewer_id = (string) $_SESSION['user_id'];
 
 $pdo = (new Database())->connect();
 $userModel = new User($pdo);
@@ -82,7 +82,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </button>
                 </form>
                 <form method="post" action="/chat/start_peer.php" class="flex-1">
-                    <input type="hidden" name="target_user_id" value="<?= (int) $profile_user_id ?>">
+                    <input type="hidden" name="target_user_id" value="<?= (string) $profile_user_id ?>">
                     <button type="submit" class="w-full rounded-xl bg-accent py-2 text-sm font-bold text-white hover:opacity-95">
                         Message
                     </button>
@@ -109,7 +109,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <span class="flex items-center gap-1"><?php icon('chat-bubble', 'w-3.5 h-3.5'); ?><?= (int) $post['comment_count'] ?></span>
                         <?php if ($is_own): ?>
                             <form method="post" action="/feed/delete_post.php" data-confirm="Delete this post?" class="ml-auto">
-                                <input type="hidden" name="post_id" value="<?= (int) $post['post_id'] ?>">
+                                <input type="hidden" name="post_id" value="<?= (string) $post['post_id'] ?>">
                                 <input type="hidden" name="return_to" value="/profile/view.php">
                                 <button type="submit" aria-label="Delete post" class="flex items-center gap-1 text-stone-300 hover:text-red-500">
                                     <?php icon('trash', 'w-3.5 h-3.5'); ?> Delete

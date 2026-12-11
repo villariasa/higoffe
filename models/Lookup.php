@@ -11,7 +11,7 @@ class Lookup {
         return $this->pdo->query($sql)->fetchAll();
     }
 
-    public function getOrderStatusLabel(int $status_id): string {
+    public function getOrderStatusLabel(string $status_id): string {
         $sql = "SELECT status_label FROM order_statuses WHERE status_id = :status_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["status_id" => $status_id]);

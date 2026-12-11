@@ -12,7 +12,7 @@ require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$cafe_id = (int) ($_GET['id'] ?? 0);
+$cafe_id = trim((string) ($_GET['id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
@@ -27,13 +27,13 @@ $is_customer = $_SESSION['role'] === 'customer';
 
 if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_follow') {
     $followModel = new Follow($pdo);
-    $followModel->toggle((int) $_SESSION['user_id'], $cafe_id);
+    $followModel->toggle((string) $_SESSION['user_id'], $cafe_id);
     header("Location: /cafes/view.php?id={$cafe_id}");
     exit;
 }
 
 $reviewModel = new CafeReview($pdo);
-$can_review = $is_customer && $reviewModel->canReview((int) $_SESSION['user_id'], $cafe_id);
+$can_review = $is_customer && $reviewModel->canReview((string) $_SESSION['user_id'], $cafe_id);
 $review_error = '';
 
 if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit_review') {
@@ -44,10 +44,10 @@ if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?
     } elseif ($rating < 1 || $rating > 5) {
         $review_error = 'Pick a rating from 1 to 5.';
     } else {
-        $reviewModel->upsert($cafe_id, (int) $_SESSION['user_id'], $rating, $review_text);
-        if ((int) $cafe['owner_user_id'] !== (int) $_SESSION['user_id']) {
+        $reviewModel->upsert($cafe_id, (string) $_SESSION['user_id'], $rating, $review_text);
+        if ((string) $cafe['owner_user_id'] !== (string) $_SESSION['user_id']) {
             (new Notification($pdo))->create(
-                (int) $cafe['owner_user_id'],
+                (string) $cafe['owner_user_id'],
                 $_SESSION['full_name'] . ' left a ' . $rating . '-star review on ' . $cafe['cafe_name'] . '.',
                 '/cafes/view.php?id=' . $cafe_id
             );
@@ -58,13 +58,13 @@ if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?
 }
 
 $reviews = $reviewModel->getForCafe($cafe_id);
-$own_review = $is_customer ? $reviewModel->getOwn($cafe_id, (int) $_SESSION['user_id']) : null;
+$own_review = $is_customer ? $reviewModel->getOwn($cafe_id, (string) $_SESSION['user_id']) : null;
 
 $productModel = new Product($pdo);
-$products = $productModel->getAvailableByCafe($cafe_id, (int) $_SESSION['user_id']);
+$products = $productModel->getAvailableByCafe($cafe_id, (string) $_SESSION['user_id']);
 
 $postModel = new Post($pdo);
-$posts = $postModel->getFeed((int) $_SESSION['user_id'], $cafe_id, null, 50);
+$posts = $postModel->getFeed((string) $_SESSION['user_id'], $cafe_id, null, 50);
 $post_ids = array_column($posts, 'post_id');
 $images_by_post   = (new PostImage($pdo))->getForPosts($post_ids);
 $comments_by_post = (new PostComment($pdo))->getForPosts($post_ids);
@@ -78,7 +78,7 @@ $follower_count = (int) $follower_stmt->fetchColumn();
 $is_following = false;
 if ($is_customer) {
     $followModel = new Follow($pdo);
-    $is_following = $followModel->isFollowing((int) $_SESSION['user_id'], $cafe_id);
+    $is_following = $followModel->isFollowing((string) $_SESSION['user_id'], $cafe_id);
 }
 
 $raw_lat = $_GET['lat'] ?? $_COOKIE['higoffe_lat'] ?? null;
@@ -299,7 +299,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                     <div class="space-y-2.5">
                         <?php foreach (array_slice($products, 0, 4) as $mp): ?>
-                            <a href="/menu/view.php?id=<?= (int) $mp['product_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1 transition hover:bg-surface2">
+                            <a href="/menu/view.php?id=<?= (string) $mp['product_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1 transition hover:bg-surface2">
                                 <div class="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-surface2">
                                     <?php if (!empty($mp['image_url'])): ?>
                                         <img src="<?= htmlspecialchars(Uploads::mediaUrl($mp['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" class="h-full w-full object-cover">
@@ -380,7 +380,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <div id="storefront-grid" class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:gap-4">
                         <?php foreach ($products as $product):
-                            $pid = (int) $product['product_id'];
+                            $pid = (string) $product['product_id'];
                             $search_blob = strtolower($product['product_name'] . ' ' . ($product['description'] ?? '') . ' ' . $product['_category']);
                         ?>
                             <article class="store-product-card group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:shadow-md"

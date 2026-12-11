@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Guard against race / double-submit
         $existing = $userModel->getByGoogleId($pending['google_id']) ?: $userModel->getByEmail($pending['email']);
         if ($existing) {
-            $user_id = (int) $existing['user_id'];
+            $user_id = (string) $existing['user_id'];
             $final_role = $existing['role'];
         } else {
             $user_id = $userModel->createFromGoogle(

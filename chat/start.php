@@ -12,13 +12,13 @@ $product_id = (int) ($_POST['product_id'] ?? $_GET['product_id'] ?? 0);
 
 $pdo = (new Database())->connect();
 $conversationModel = new Conversation($pdo);
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 $conversation_id = $conversationModel->startOrReuse($user_id, $cafe_id);
 
 $messageModel = new Message($pdo);
 $cafe = (new Cafe($pdo))->getById($cafe_id);
 
-if ($product_id > 0) {
+if ($product_id !== '') {
     $pStmt = $pdo->prepare("SELECT product_name, base_price FROM products WHERE product_id = :pid AND cafe_id = :cid LIMIT 1");
     $pStmt->execute(['pid' => $product_id, 'cid' => $cafe_id]);
     $prod = $pStmt->fetch();
@@ -28,10 +28,10 @@ if ($product_id > 0) {
         $sent_id = $messageModel->create($conversation_id, $user_id, 'text', $askBody);
         $conversationModel->touchLastMessageAt($conversation_id, $sent_id);
         $conversationModel->markRead($conversation_id, 'customer', $sent_id);
-        if ($cafe && (int) $cafe['owner_user_id'] !== $user_id) {
+        if ($cafe && (string) $cafe['owner_user_id'] !== $user_id) {
             $senderName = trim((string) ($_SESSION['full_name'] ?? 'A customer'));
             (new Notification($pdo))->create(
-                (int) $cafe['owner_user_id'],
+                (string) $cafe['owner_user_id'],
                 $senderName . ': ' . $askBody,
                 '/chat/conversation.php?id=' . $conversation_id
             );
@@ -47,7 +47,7 @@ if ($product_id > 0) {
     // waiting queue — without this they'd only find out by sitting on
     // /queue/index.php watching its live counter.
     if ($cafe) {
-        (new Notification($pdo))->create((int) $cafe['owner_user_id'], $_SESSION['full_name'] . ' sent a new inquiry — check your queue to reply.', '/queue/index.php');
+        (new Notification($pdo))->create((string) $cafe['owner_user_id'], $_SESSION['full_name'] . ' sent a new inquiry — check your queue to reply.', '/queue/index.php');
     }
 }
 

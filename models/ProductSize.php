@@ -8,22 +8,22 @@ class ProductSize {
         $this->pdo = $pdo;
     }
 
-    public function getByProduct(int $product_id) {
+    public function getByProduct(string $product_id) {
         $sql = "SELECT * FROM product_sizes WHERE product_id = :product_id ORDER BY size_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["product_id" => $product_id]);
         return $stmt->fetchAll();
     }
 
-    public function getById(int $size_id) {
+    public function getById(string $size_id) {
         $sql = "SELECT * FROM product_sizes WHERE size_id = :size_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["size_id" => $size_id]);
         return $stmt->fetch();
     }
 
-    public function create(int $product_id, string $size_label, float $price_addon) {
-        $size_id = IdGenerator::next($this->pdo, 'product_sizes', 'size_id');
+    public function create(string $product_id, string $size_label, float $price_addon): string {
+        $size_id = IdGenerator::ulid();
         $sql = "INSERT INTO product_sizes (size_id, product_id, size_label, price_addon)
                 VALUES (:size_id, :product_id, :size_label, :price_addon)";
         $stmt = $this->pdo->prepare($sql);
@@ -31,7 +31,7 @@ class ProductSize {
         return $size_id;
     }
 
-    public function delete(int $size_id) {
+    public function delete(string $size_id) {
         $sql = "DELETE FROM product_sizes WHERE size_id = :size_id";
         $stmt = $this->pdo->prepare($sql);
         return $stmt->execute(["size_id" => $size_id]);

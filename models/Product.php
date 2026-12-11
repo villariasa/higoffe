@@ -8,7 +8,7 @@ class Product {
         $this->pdo = $pdo;
     }
 
-    public function getByCafe(int $cafe_id) {
+    public function getByCafe(string $cafe_id) {
         $sql = "SELECT * FROM products WHERE cafe_id = :cafe_id AND is_deleted = FALSE ORDER BY product_id";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["cafe_id" => $cafe_id]);
@@ -21,7 +21,7 @@ class Product {
                                  , (SELECT COUNT(*) FROM product_reviews pr2 WHERE pr2.product_id = p.product_id) AS rating_count
                                  , (SELECT COUNT(*) FROM product_likes plk WHERE plk.product_id = p.product_id) AS like_count";
 
-    public function getAvailableByCafe(int $cafe_id, ?int $viewer_user_id = null) {
+    public function getAvailableByCafe(string $cafe_id, ?string $viewer_user_id = null) {
         $liked_col = $viewer_user_id !== null
             ? ", EXISTS (SELECT 1 FROM product_likes plv WHERE plv.product_id = p.product_id AND plv.user_id = :viewer) AS liked_by_viewer"
             : "";
@@ -39,7 +39,7 @@ class Product {
     }
 
     // Product detail page: one product with café info + social aggregates.
-    public function getByIdWithMeta(int $product_id, int $viewer_user_id) {
+    public function getByIdWithMeta(string $product_id, string $viewer_user_id) {
         $sql = "SELECT p.*, c.cafe_name, c.logo_url AS cafe_logo_url" . self::SOCIAL_COLS . ",
                        EXISTS (SELECT 1 FROM product_likes plv WHERE plv.product_id = p.product_id AND plv.user_id = :viewer) AS liked_by_viewer
                 FROM products p
@@ -67,15 +67,15 @@ class Product {
         return $stmt->fetchAll();
     }
 
-    public function getById(int $product_id) {
+    public function getById(string $product_id) {
         $sql = "SELECT * FROM products WHERE product_id = :product_id AND is_deleted = FALSE";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["product_id" => $product_id]);
         return $stmt->fetch();
     }
 
-    public function create(int $cafe_id, string $product_name, string $description, float $base_price, string $image_url) {
-        $product_id = IdGenerator::next($this->pdo, 'products', 'product_id');
+    public function create(string $cafe_id, string $product_name, string $description, float $base_price, string $image_url): string {
+        $product_id = IdGenerator::ulid();
         $sql = "INSERT INTO products (product_id, cafe_id, product_name, description, base_price, image_url)
                 VALUES (:product_id, :cafe_id, :product_name, :description, :base_price, :image_url)";
         $stmt = $this->pdo->prepare($sql);
@@ -90,7 +90,7 @@ class Product {
         return $product_id;
     }
 
-    public function update(int $product_id, string $product_name, string $description, float $base_price, string $image_url, bool $is_available) {
+    public function update(string $product_id, string $product_name, string $description, float $base_price, string $image_url, bool $is_available) {
         $sql = "UPDATE products
                 SET product_name = :product_name, description = :description, base_price = :base_price,
                     image_url = :image_url, is_available = :is_available
@@ -111,7 +111,7 @@ class Product {
     // Soft delete: flag the row and hide it from the menu. A hard DELETE
     // would also violate FKs for any product that was ever ordered
     // (order_items references it) — history must survive the menu.
-    public function delete(int $product_id) {
+    public function delete(string $product_id) {
         $sql = "UPDATE products SET is_deleted = TRUE, is_available = FALSE WHERE product_id = :product_id";
         $stmt = $this->pdo->prepare($sql);
         return $stmt->execute(["product_id" => $product_id]);

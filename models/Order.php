@@ -21,7 +21,7 @@ class Order {
         $this->pdo = $pdo;
     }
 
-    public function getById(int $order_id) {
+    public function getById(string $order_id) {
         $sql = "SELECT o.*, os.status_label
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
@@ -31,9 +31,9 @@ class Order {
         return $stmt->fetch();
     }
 
-    public function create(int $conversation_id, int $customer_user_id, int $cafe_id, string $fulfillment_type, string $delivery_address, float $subtotal, float $additional_charges): int {
+    public function create(string $conversation_id, string $customer_user_id, string $cafe_id, string $fulfillment_type, string $delivery_address, float $subtotal, float $additional_charges): string {
         $total_amount = $subtotal + $additional_charges;
-        $order_id = IdGenerator::next($this->pdo, 'orders', 'order_id');
+        $order_id = IdGenerator::transactional($this->pdo, 'orders', 'order_id', 'ORD');
         $sql = "INSERT INTO orders (order_id, conversation_id, customer_user_id, cafe_id, status_id, fulfillment_type, delivery_address, subtotal, additional_charges, total_amount)
                 VALUES (:order_id, :conversation_id, :customer_user_id, :cafe_id,
                         (SELECT status_id FROM order_statuses WHERE status_label = 'Pending'),
@@ -54,7 +54,7 @@ class Order {
         return $order_id;
     }
 
-    public function getForSellerByStatus(int $cafe_id, string $status_label) {
+    public function getForSellerByStatus(string $cafe_id, string $status_label) {
         $sql = "SELECT o.*, u.full_name AS customer_name, u.avatar_url AS customer_avatar_url
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
@@ -66,7 +66,7 @@ class Order {
         return $stmt->fetchAll();
     }
 
-    public function getForCustomer(int $customer_user_id) {
+    public function getForCustomer(string $customer_user_id) {
         $sql = "SELECT o.*, os.status_label, c.cafe_name
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
@@ -81,7 +81,7 @@ class Order {
     // Guarded atomic transition. Returns false if the transition is
     // illegal, or if the order's status already moved on since the
     // caller last read it (rowCount() === 0) — see plan §5 / §8 scenario 2.
-    public function transition(int $order_id, string $from_label, string $to_label, ?int $actor_user_id = null): bool {
+    public function transition(string $order_id, string $from_label, string $to_label, ?string $actor_user_id = null): bool {
         if (!in_array($to_label, $this->allowedTransitions[$from_label] ?? [], true)) {
             return false;
         }
@@ -111,7 +111,7 @@ class Order {
     // Manual payment-proof flow (stand-in for real online payment, which
     // was explicitly out of scope). Both steps are guarded atomic updates,
     // same pattern as transition() — a stale double-submit can't double-apply.
-    public function submitPaymentProof(int $order_id, string $proof_url, ?int $actor_user_id = null): bool {
+    public function submitPaymentProof(string $order_id, string $proof_url, ?string $actor_user_id = null): bool {
         $sql = "UPDATE orders
                 SET payment_status = 'proof_submitted', payment_proof_url = :proof_url, updated_at = NOW()
                 WHERE order_id = :order_id AND payment_status = 'unpaid'";
@@ -124,7 +124,7 @@ class Order {
         return false;
     }
 
-    public function confirmPayment(int $order_id, ?int $actor_user_id = null): bool {
+    public function confirmPayment(string $order_id, ?string $actor_user_id = null): bool {
         $sql = "UPDATE orders
                 SET payment_status = 'confirmed', updated_at = NOW()
                 WHERE order_id = :order_id AND payment_status = 'proof_submitted'";
@@ -137,7 +137,7 @@ class Order {
         return false;
     }
 
-    public function confirmOnlinePayment(int $order_id, ?int $actor_user_id = null): bool {
+    public function confirmOnlinePayment(string $order_id, ?string $actor_user_id = null): bool {
         $sql = "UPDATE orders
                 SET payment_status = 'confirmed', updated_at = NOW()
                 WHERE order_id = :order_id AND payment_status IN ('unpaid', 'proof_submitted')";
@@ -152,7 +152,7 @@ class Order {
 
     // Seller-facing mini summary (queue dashboard): completed orders +
     // revenue for ONE café over the last N days.
-    public function getCafeSalesSummary(int $cafe_id, int $days = 7): array {
+    public function getCafeSalesSummary(string $cafe_id, int $days = 7): array {
         $sql = "SELECT COUNT(*) AS order_count, COALESCE(SUM(total_amount), 0) AS total_revenue
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
@@ -222,7 +222,7 @@ class Order {
 
     // Returns the most recent non-terminal order for a conversation (for the
     // seller's chat header badge — shows order status while chatting).
-    public function getActiveForConversation(int $conversation_id) {
+    public function getActiveForConversation(string $conversation_id) {
         $sql = "SELECT o.order_id, os.status_label, o.total_amount, o.payment_status
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
@@ -240,7 +240,7 @@ class Order {
      * in at most 4 flat queries, eliminating N+1 round-trips in chat threads.
      */
     public function getWithItemsBatch(array $order_ids): array {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $order_ids), static fn ($id) => $id > 0)));
+        $ids = array_values(array_unique(array_filter(array_map(static fn ($id) => trim((string) $id), $order_ids), static fn ($id) => $id !== '')));
         if (empty($ids)) {
             return [];
         }
@@ -256,7 +256,7 @@ class Order {
         $ordStmt->execute($ids);
         $orders = [];
         foreach ($ordStmt->fetchAll() as $row) {
-            $oid = (int) $row['order_id'];
+            $oid = (string) $row['order_id'];
             $row['items'] = [];
             $row['events'] = [];
             $orders[$oid] = $row;
@@ -277,10 +277,10 @@ class Order {
         $itemsById = [];
         $itemOrderMap = [];
         foreach ($itemStmt->fetchAll() as $it) {
-            $itid = (int) $it['order_item_id'];
+            $itid = (string) $it['order_item_id'];
             $it['addons'] = [];
             $itemsById[$itid] = $it;
-            $itemOrderMap[$itid] = (int) $it['order_id'];
+            $itemOrderMap[$itid] = (string) $it['order_id'];
         }
 
         if (!empty($itemsById)) {
@@ -294,7 +294,7 @@ class Order {
             );
             $addonStmt->execute($itemIds);
             foreach ($addonStmt->fetchAll() as $ad) {
-                $itid = (int) $ad['order_item_id'];
+                $itid = (string) $ad['order_item_id'];
                 if (isset($itemsById[$itid])) {
                     $itemsById[$itid]['addons'][] = $ad;
                 }
@@ -315,7 +315,7 @@ class Order {
         );
         $evStmt->execute($ids);
         foreach ($evStmt->fetchAll() as $ev) {
-            $oid = (int) $ev['order_id'];
+            $oid = (string) $ev['order_id'];
             if (isset($orders[$oid])) {
                 $orders[$oid]['events'][$ev['event_type']] = $ev['created_at'];
             }
@@ -327,12 +327,12 @@ class Order {
     /**
      * Full order details with items, addons, and event timeline map.
      */
-    public function getWithItems(int $order_id): ?array {
+    public function getWithItems(string $order_id): ?array {
         $batch = $this->getWithItemsBatch([$order_id]);
         return $batch[$order_id] ?? null;
     }
 
-    public function getPastForConversation(int $conversation_id, int $exclude_order_id = 0, int $limit = 5): array {
+    public function getPastForConversation(string $conversation_id, string $exclude_order_id = '', int $limit = 5): array {
         $sql = "SELECT o.order_id, o.total_amount, o.payment_status, o.fulfillment_type, o.created_at, os.status_label
                 FROM orders o
                 JOIN order_statuses os ON o.status_id = os.status_id
@@ -341,14 +341,14 @@ class Order {
                 ORDER BY o.created_at DESC
                 LIMIT :limit";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->bindValue(':conversation_id', $conversation_id, PDO::PARAM_INT);
-        $stmt->bindValue(':exclude_id', $exclude_order_id, PDO::PARAM_INT);
+        $stmt->bindValue(':conversation_id', $conversation_id);
+        $stmt->bindValue(':exclude_id', $exclude_order_id);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll();
     }
 
-    public function getActiveForCustomerRail(int $customer_user_id): array {
+    public function getActiveForCustomerRail(string $customer_user_id): array {
         $sql = "SELECT o.order_id, o.conversation_id, o.total_amount, o.payment_status, o.created_at,
                        os.status_label, c.cafe_id, c.cafe_name, c.logo_url
                 FROM orders o
@@ -362,7 +362,7 @@ class Order {
         return $stmt->fetchAll();
     }
 
-    public function getRecentPaidForCafe(int $cafe_id, int $limit = 5): array {
+    public function getRecentPaidForCafe(string $cafe_id, int $limit = 5): array {
         $sql = "SELECT o.order_id, o.total_amount, o.updated_at, u.full_name AS customer_name,
                        (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.order_id) AS item_count
                 FROM orders o
@@ -372,13 +372,13 @@ class Order {
                 ORDER BY o.updated_at DESC
                 LIMIT :limit";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->bindValue(':cafe_id', $cafe_id, PDO::PARAM_INT);
+        $stmt->bindValue(':cafe_id', $cafe_id);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll();
     }
 
-    public function countCustomerOrdersAtCafe(int $customer_user_id, int $cafe_id): int {
+    public function countCustomerOrdersAtCafe(string $customer_user_id, string $cafe_id): int {
         $stmt = $this->pdo->prepare(
             "SELECT COUNT(*) FROM orders WHERE customer_user_id = :c AND cafe_id = :cafe"
         );

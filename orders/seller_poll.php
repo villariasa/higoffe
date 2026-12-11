@@ -8,7 +8,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
 $pdo = (new Database())->connect();
-$cafe = (new Cafe($pdo))->getByOwner((int) $_SESSION['user_id']);
+$cafe = (new Cafe($pdo))->getByOwner((string) $_SESSION['user_id']);
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 
@@ -17,7 +17,7 @@ if (!$cafe) {
     exit;
 }
 
-$cafe_id = (int) $cafe['cafe_id'];
+$cafe_id = (string) $cafe['cafe_id'];
 $statuses = ['Pending', 'Confirmed', 'Preparing', 'Ready for Pickup', 'Out for Delivery', 'Completed', 'Cancelled'];
 $active_status = in_array($_GET['status'] ?? '', $statuses, true) ? $_GET['status'] : 'Pending';
 
@@ -38,7 +38,7 @@ foreach ($stmtCounts->fetchAll() as $row) {
 
 $orders = (new Order($pdo))->getForSellerByStatus($cafe_id, $active_status);
 $formatted = array_map(fn($o) => [
-    'order_id'            => (int) $o['order_id'],
+    'order_id'            => (string) $o['order_id'],
     'customer_name'       => (string) $o['customer_name'],
     'customer_avatar_url' => (string) ($o['customer_avatar_url'] ?? ''),
     'total_amount'        => (float) $o['total_amount'],

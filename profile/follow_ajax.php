@@ -14,8 +14,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$target_id = (int) ($_POST['user_id'] ?? 0);
-$viewer_id = (int) $_SESSION['user_id'];
+$target_id = trim((string) ($_POST['user_id'] ?? ''));
+$viewer_id = (string) $_SESSION['user_id'];
 
 if ($target_id <= 0 || $target_id === $viewer_id) {
     http_response_code(400);

@@ -102,7 +102,7 @@ class Uploads {
     // $scope organizes files inside the bucket (e.g. "product", "post",
     // "cafe", "payment_proof") — it is NOT the security boundary by
     // itself, the HMAC is; scope just becomes the storage folder.
-    public static function issueToken(int $user_id, string $scope): array {
+    public static function issueToken(string $user_id, string $scope): array {
         $expiry = time() + 300;
         $token = hash_hmac('sha256', "{$expiry}:{$user_id}:{$scope}", self::secret());
         return [

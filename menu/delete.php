@@ -5,16 +5,16 @@ require_once __DIR__ . '/../models/Product.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
-$product_id = (int) ($_POST['product_id'] ?? 0);
+$product_id = trim((string) ($_POST['product_id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 $productModel = new Product($pdo);
 $product = $productModel->getById($product_id);
 
-if ($cafe && $product && (int) $product['cafe_id'] === (int) $cafe['cafe_id']) {
+if ($cafe && $product && (string) $product['cafe_id'] === (string) $cafe['cafe_id']) {
     $productModel->delete($product_id);
 }
 

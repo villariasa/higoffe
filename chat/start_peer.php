@@ -6,7 +6,7 @@ require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 $target_user_id = (int) ($_POST['target_user_id'] ?? $_GET['user_id'] ?? 0);
-$viewer_id      = (int) $_SESSION['user_id'];
+$viewer_id      = (string) $_SESSION['user_id'];
 
 if (!$target_user_id || $target_user_id === $viewer_id) {
     header('Location: /feed/index.php');

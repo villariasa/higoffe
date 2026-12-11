@@ -7,7 +7,7 @@ require_once __DIR__ . '/../includes/image_upload_field.php';
 
 $pdo = (new Database())->connect();
 $userModel = new User($pdo);
-$user = $userModel->getById((int) $_SESSION['user_id']);
+$user = $userModel->getById((string) $_SESSION['user_id']);
 
 $saved = false;
 $error = '';
@@ -21,15 +21,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!Uploads::isAllowedMediaUrl($avatar_url)) {
         $error = 'Invalid image URL.';
     } else {
-        $userModel->updateProfile((int) $_SESSION['user_id'], $bio, $avatar_url, $full_name);
-        $user = $userModel->getById((int) $_SESSION['user_id']);
+        $userModel->updateProfile((string) $_SESSION['user_id'], $bio, $avatar_url, $full_name);
+        $user = $userModel->getById((string) $_SESSION['user_id']);
         $_SESSION['full_name'] = $user['full_name'];
         $_SESSION['avatar_url'] = $user['avatar_url'] ?? '';
         $saved = true;
     }
 }
 
-$upload_auth = Uploads::issueToken((int) $_SESSION['user_id'], 'avatar');
+$upload_auth = Uploads::issueToken((string) $_SESSION['user_id'], 'avatar');
 
 $page_title = 'Edit profile';
 $back_url = '/profile/view.php';

@@ -13,7 +13,7 @@ $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
-if (!$order || (int) $order['customer_user_id'] !== (int) $_SESSION['user_id'] || $order['payment_status'] !== 'unpaid') {
+if (!$order || (string) $order['customer_user_id'] !== (string) $_SESSION['user_id'] || $order['payment_status'] !== 'unpaid') {
     header("Location: /orders/view.php?id={$order_id}");
     exit;
 }
@@ -32,15 +32,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $success = $orderModel->submitPaymentProof($order_id, $proof_url);
         if ($success) {
             $messageModel = new Message($pdo);
-            $messageModel->create((int) $order['conversation_id'], (int) $_SESSION['user_id'], 'image', 'Payment proof', null, $proof_url);
-            $messageModel->createSystem((int) $order['conversation_id'], (int) $_SESSION['user_id'], 'Payment proof submitted — waiting for the café to confirm.');
+            $messageModel->create((string) $order['conversation_id'], (string) $_SESSION['user_id'], 'image', 'Payment proof', null, $proof_url);
+            $messageModel->createSystem((string) $order['conversation_id'], (string) $_SESSION['user_id'], 'Payment proof submitted — waiting for the café to confirm.');
         }
         header("Location: /orders/view.php?id={$order_id}");
         exit;
     }
 }
 
-$upload_auth = Uploads::issueToken((int) $_SESSION['user_id'], 'payment_proof');
+$upload_auth = Uploads::issueToken((string) $_SESSION['user_id'], 'payment_proof');
 
 $page_title = 'Payment proof';
 $back_url = '/orders/view.php?id=' . $order_id;
@@ -50,7 +50,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="space-y-3 px-4 py-4 lg:mx-auto lg:max-w-xl lg:px-0">
     <div class="rounded-2xl bg-white p-4">
         <p class="text-sm text-stone-600">Upload a screenshot of your GCash/bank transfer for
-            <span class="font-bold">order #<?= (int) $order_id ?></span>
+            <span class="font-bold">order #<?= (string) $order_id ?></span>
             — <span class="font-black text-coffee">&#8369;<?= number_format((float) $order['total_amount'], 2) ?></span>
         </p>
     </div>

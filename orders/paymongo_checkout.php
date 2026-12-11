@@ -11,7 +11,7 @@ $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
-if (!$order || (int) $order['customer_user_id'] !== (int) $_SESSION['user_id'] || $order['payment_status'] !== 'unpaid') {
+if (!$order || (string) $order['customer_user_id'] !== (string) $_SESSION['user_id'] || $order['payment_status'] !== 'unpaid') {
     header("Location: /orders/view.php?id={$order_id}");
     exit;
 }

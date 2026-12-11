@@ -9,7 +9,7 @@ require_role('seller');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 if (!$cafe) {
     header("Location: /cafes/profile.php");
@@ -19,20 +19,20 @@ if (!$cafe) {
 // Use distinct variable names ($waiting_chats, $active_chats, $resolved_chats)
 // so included partials (e.g. header.php navigation) never clobber them.
 $conversationModel = new Conversation($pdo);
-$waiting_raw = $conversationModel->getWaitingQueue((int) $cafe['cafe_id']);
+$waiting_raw = $conversationModel->getWaitingQueue((string) $cafe['cafe_id']);
 $waiting_chats = is_array($waiting_raw) ? $waiting_raw : [];
-$active_raw = $conversationModel->getActiveForSeller((int) $_SESSION['user_id']);
+$active_raw = $conversationModel->getActiveForSeller((string) $_SESSION['user_id']);
 $active_chats = is_array($active_raw) ? $active_raw : [];
-$resolved_raw = $conversationModel->getResolvedForCafe((int) $cafe['cafe_id']);
+$resolved_raw = $conversationModel->getResolvedForCafe((string) $cafe['cafe_id']);
 $resolved_chats = is_array($resolved_raw) ? $resolved_raw : [];
 
 $orderModel = new Order($pdo);
 $order_summary = [];
 foreach (['Pending', 'Confirmed', 'Preparing', 'Ready for Pickup'] as $status_label) {
-    $status_orders = $orderModel->getForSellerByStatus((int) $cafe['cafe_id'], $status_label);
+    $status_orders = $orderModel->getForSellerByStatus((string) $cafe['cafe_id'], $status_label);
     $order_summary[$status_label] = is_array($status_orders) ? count($status_orders) : 0;
 }
-$week_sales = $orderModel->getCafeSalesSummary((int) $cafe['cafe_id'], 7);
+$week_sales = $orderModel->getCafeSalesSummary((string) $cafe['cafe_id'], 7);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -93,7 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($conv['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>
                         <p class="text-[11px] text-stone-400">Waiting since <?= htmlspecialchars(date('g:i A', strtotime($conv['created_at'])), ENT_QUOTES, 'UTF-8') ?></p>
                     </div>
-                    <button type="button" class="claim-btn shrink-0 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white active:opacity-80" data-conversation-id="<?= (int) $conv['conversation_id'] ?>">Accept</button>
+                    <button type="button" class="claim-btn shrink-0 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white active:opacity-80" data-conversation-id="<?= (string) $conv['conversation_id'] ?>">Accept</button>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -108,7 +108,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php else: ?>
         <div class="divide-y divide-stone-100 lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:px-6">
             <?php foreach ($active_chats as $conv): ?>
-                <a href="/chat/conversation.php?id=<?= (int) $conv['conversation_id'] ?>" class="flex items-center gap-3 bg-white px-4 py-3 active:bg-stone-50 lg:rounded-2xl lg:border lg:border-stone-100 lg:hover:shadow-md lg:transition-shadow">
+                <a href="/chat/conversation.php?id=<?= (string) $conv['conversation_id'] ?>" class="flex items-center gap-3 bg-white px-4 py-3 active:bg-stone-50 lg:rounded-2xl lg:border lg:border-stone-100 lg:hover:shadow-md lg:transition-shadow">
                     <?php render_avatar($conv['customer_avatar_url'] ?? null, $conv['customer_name'], 'w-10 h-10', $conv['other_last_active_at'] ?? null); ?>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-sm font-bold text-stone-900"><?= htmlspecialchars($conv['customer_name'], ENT_QUOTES, 'UTF-8') ?></p>

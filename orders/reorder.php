@@ -9,15 +9,15 @@ require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('customer');
 
-$order_id = (int) ($_GET['order_id'] ?? 0);
-$user_id  = (int) $_SESSION['user_id'];
+$order_id = trim((string) ($_GET['order_id'] ?? ''));
+$user_id  = (string) $_SESSION['user_id'];
 
 $pdo        = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order      = $orderModel->getById($order_id);
 
 // Ownership + terminal-state check
-if (!$order || (int) $order['customer_user_id'] !== $user_id
+if (!$order || (string) $order['customer_user_id'] !== $user_id
     || !in_array($order['status_label'], ['Completed', 'Cancelled'])) {
     header('Location: /orders/customer_history.php');
     exit;
@@ -32,14 +32,14 @@ $draft = [];
 foreach ($items as $item) {
     $addons = [];
     if (method_exists($itemModel, 'getAddonsForItem')) {
-        foreach ($itemModel->getAddonsForItem((int) $item['order_item_id']) as $a) {
-            $addons[] = ['addon_id' => (int) $a['addon_id'], 'addon_label' => $a['addon_label'] ?? '', 'addon_price' => (float) $a['addon_price']];
+        foreach ($itemModel->getAddonsForItem((string) $item['order_item_id']) as $a) {
+            $addons[] = ['addon_id' => (string) $a['addon_id'], 'addon_label' => $a['addon_label'] ?? '', 'addon_price' => (float) $a['addon_price']];
         }
     }
     $draft[] = [
-        'product_id'   => (int)   $item['product_id'],
+        'product_id'   => (string) $item['product_id'],
         'product_name' => (string) $item['product_name'],
-        'size_id'      => isset($item['size_id']) && $item['size_id'] !== '' ? (int) $item['size_id'] : null,
+        'size_id'      => isset($item['size_id']) && $item['size_id'] !== '' ? (string) $item['size_id'] : null,
         'size_label'   => $item['size_label'] ?? null,
         'addons'       => $addons,
         'quantity'     => (int)   $item['quantity'],
@@ -50,10 +50,10 @@ foreach ($items as $item) {
 
 // Start or reuse a conversation with the same café
 $convModel       = new Conversation($pdo);
-$conversation_id = $convModel->startOrReuse($user_id, (int) $order['cafe_id']);
+$conversation_id = $convModel->startOrReuse($user_id, (string) $order['cafe_id']);
 
 // Save draft to DB (upsert)
-$draft_id = IdGenerator::next($pdo, 'order_drafts', 'draft_id');
+$draft_id = IdGenerator::transactional($pdo, 'order_drafts', 'draft_id', 'DRF');
 $st = $pdo->prepare(
     'INSERT INTO order_drafts (draft_id, conversation_id, customer_user_id, items, updated_at)
      VALUES (:d, :c, :u, :i, NOW())

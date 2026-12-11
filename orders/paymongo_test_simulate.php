@@ -17,12 +17,12 @@ if (!PayMongo::isTestMode()) {
     exit;
 }
 
-$order_id = (int) ($_POST['order_id'] ?? 0);
+$order_id = trim((string) ($_POST['order_id'] ?? ''));
 $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
 
-if (!$order || (int) $order['customer_user_id'] !== (int) $_SESSION['user_id'] || $order['payment_status'] !== 'unpaid') {
+if (!$order || (string) $order['customer_user_id'] !== (string) $_SESSION['user_id'] || $order['payment_status'] !== 'unpaid') {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Order is not eligible for payment.']);
     exit;
@@ -30,21 +30,21 @@ if (!$order || (int) $order['customer_user_id'] !== (int) $_SESSION['user_id'] |
 
 unset($_SESSION['paymongo_qr_' . $order_id], $_SESSION['paymongo_intent_' . $order_id]);
 
-if ($orderModel->confirmOnlinePayment($order_id, (int) $_SESSION['user_id'])) {
+if ($orderModel->confirmOnlinePayment($order_id, (string) $_SESSION['user_id'])) {
     $amt = '₱' . number_format((float) $order['total_amount'], 2);
     $mid = (new Message($pdo))->createSystem(
-        (int) $order['conversation_id'],
-        (int) $_SESSION['user_id'],
+        (string) $order['conversation_id'],
+        (string) $_SESSION['user_id'],
         "Bayad na: {$amt} (Order #{$order_id} via QR Ph test) ✓"
     );
-    (new Conversation($pdo))->touchLastMessageAt((int) $order['conversation_id'], $mid);
+    (new Conversation($pdo))->touchLastMessageAt((string) $order['conversation_id'], $mid);
 
-    $cafe = (new Cafe($pdo))->getById((int) $order['cafe_id']);
+    $cafe = (new Cafe($pdo))->getById((string) $order['cafe_id']);
     if ($cafe) {
         (new Notification($pdo))->create(
-            (int) $cafe['owner_user_id'],
+            (string) $cafe['owner_user_id'],
             "Bayad na: {$amt} — Order #{$order_id} verified via QR Ph.",
-            '/chat/conversation.php?id=' . (int) $order['conversation_id']
+            '/chat/conversation.php?id=' . (string) $order['conversation_id']
         );
     }
 }

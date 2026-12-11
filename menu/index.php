@@ -8,7 +8,7 @@ require_role('seller');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 if (!$cafe) {
     header("Location: /cafes/profile.php");
@@ -16,7 +16,7 @@ if (!$cafe) {
 }
 
 $productModel = new Product($pdo);
-$products = $productModel->getByCafe((int) $cafe['cafe_id']);
+$products = $productModel->getByCafe((string) $cafe['cafe_id']);
 
 $page_title = 'Menu';
 $back_url = '/queue/index.php';
@@ -47,9 +47,9 @@ require_once __DIR__ . '/../includes/header.php';
                         </p>
                     </div>
                     <div class="flex shrink-0 items-center gap-2">
-                        <a href="/menu/edit.php?id=<?= (int) $product['product_id'] ?>" class="rounded-full border border-stone-200 px-3 py-1.5 text-[11px] font-bold text-stone-600">Edit</a>
+                        <a href="/menu/edit.php?id=<?= (string) $product['product_id'] ?>" class="rounded-full border border-stone-200 px-3 py-1.5 text-[11px] font-bold text-stone-600">Edit</a>
                         <form method="post" action="/menu/delete.php" data-confirm="Delete this product?">
-                            <input type="hidden" name="product_id" value="<?= (int) $product['product_id'] ?>">
+                            <input type="hidden" name="product_id" value="<?= (string) $product['product_id'] ?>">
                             <button type="submit" class="text-[11px] font-bold text-red-500">Delete</button>
                         </form>
                     </div>

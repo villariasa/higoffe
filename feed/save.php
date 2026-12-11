@@ -13,10 +13,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$post_id = (int) ($_POST['post_id'] ?? 0);
-$user_id = (int) $_SESSION['user_id'];
+$post_id = trim((string) ($_POST['post_id'] ?? ''));
+$user_id = (string) $_SESSION['user_id'];
 
-if ($post_id <= 0) {
+if ($post_id === '') {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Invalid post']);
     exit;

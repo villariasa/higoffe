@@ -13,7 +13,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 require_once __DIR__ . '/../includes/image_upload_field.php';
 
-$order_id = (int) ($_GET['id'] ?? 0);
+$order_id = trim((string) ($_GET['id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
@@ -24,17 +24,17 @@ if (!$order) {
     exit;
 }
 
-$user_id = (int) $_SESSION['user_id'];
+$user_id = (string) $_SESSION['user_id'];
 $role = $_SESSION['role'];
 
 $is_owner_seller = false;
 if ($role === 'seller') {
     $cafeModel = new Cafe($pdo);
     $cafe = $cafeModel->getByOwner($user_id);
-    $is_owner_seller = $cafe && (int) $order['cafe_id'] === (int) $cafe['cafe_id'];
+    $is_owner_seller = $cafe && (string) $order['cafe_id'] === (string) $cafe['cafe_id'];
 }
 
-$is_authorized = ($role === 'customer' && (int) $order['customer_user_id'] === $user_id) || $is_owner_seller;
+$is_authorized = ($role === 'customer' && (string) $order['customer_user_id'] === $user_id) || $is_owner_seller;
 
 if (!$is_authorized) {
     http_response_code(403);

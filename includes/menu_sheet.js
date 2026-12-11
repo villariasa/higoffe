@@ -153,7 +153,7 @@
         }
         const addBtn = e.target.closest('.ms-add-btn');
         if (addBtn) {
-            const pid = parseInt(addBtn.dataset.pid, 10);
+            const pid = String(addBtn.dataset.pid || '');
             const prod = catalog.find(p => p.product_id === pid);
             if (!prod) return;
             if ((prod.sizes && prod.sizes.length) || (prod.addons && prod.addons.length)) {
@@ -209,7 +209,7 @@
             return;
         }
         const msgList = document.getElementById('message-list');
-        const cid = msgList ? parseInt(msgList.dataset.conversationId, 10) : 0;
+        const cid = msgList ? String(msgList.dataset.conversationId || '') : '';
         placeBtn.disabled = true;
         placeBtn.textContent = 'Sending…';
         try {

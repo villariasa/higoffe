@@ -9,7 +9,7 @@ require_role('seller');
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);
-$cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+$cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
 
 $error = '';
 $saved = false;
@@ -51,20 +51,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!Uploads::isAllowedMediaUrl($logo_url) || !Uploads::isAllowedMediaUrl($cover_url)) {
         $error = 'Invalid image URL.';
     } elseif ($cafe) {
-        $cafeModel->update((int) $cafe['cafe_id'], $cafe_name, $description, $final_address, $logo_url, $cover_url, $latitude, $longitude);
-        $cafe = $cafeModel->getByOwner((int) $_SESSION['user_id']);
+        $cafeModel->update((string) $cafe['cafe_id'], $cafe_name, $description, $final_address, $logo_url, $cover_url, $latitude, $longitude);
+        $cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
         $saved = true;
     } else {
-        $cafe_id = $cafeModel->create((int) $_SESSION['user_id'], $cafe_name, $description, $final_address, $latitude, $longitude);
+        $cafe_id = $cafeModel->create((string) $_SESSION['user_id'], $cafe_name, $description, $final_address, $latitude, $longitude);
         if ($logo_url !== '' || $cover_url !== '') {
-            $cafeModel->update((int) $cafe_id, $cafe_name, $description, $final_address, $logo_url, $cover_url, $latitude, $longitude);
+            $cafeModel->update((string) $cafe_id, $cafe_name, $description, $final_address, $logo_url, $cover_url, $latitude, $longitude);
         }
-        $cafe = $cafeModel->getById((int) $cafe_id);
+        $cafe = $cafeModel->getById((string) $cafe_id);
         $saved = true;
     }
 }
 
-$upload_auth = Uploads::issueToken((int) $_SESSION['user_id'], 'cafe');
+$upload_auth = Uploads::issueToken((string) $_SESSION['user_id'], 'cafe');
 
 $page_title = $cafe ? 'Edit café profile' : 'Set up your café';
 $back_url = '/queue/index.php';
@@ -93,7 +93,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
         <?php if ($cafe): ?>
-            <a href="/cafes/view.php?id=<?= (int) $cafe['cafe_id'] ?>"
+            <a href="/cafes/view.php?id=<?= (string) $cafe['cafe_id'] ?>"
                class="inline-flex items-center gap-1 rounded-full border border-stone-200 bg-white px-3.5 py-1.5 text-xs font-bold text-accent hover:border-accent">
                 View public storefront &rarr;
             </a>

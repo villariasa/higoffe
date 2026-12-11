@@ -6,7 +6,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 
 header('Content-Type: application/json');
 
-$message_id    = (int) ($_POST['message_id'] ?? 0);
+$message_id    = trim((string) ($_POST['message_id'] ?? ''));
 $reaction_type = (string) ($_POST['reaction_type'] ?? '');
 
 if (!$message_id || !in_array($reaction_type, Message::ALLOWED_REACTIONS, true)) {
@@ -23,8 +23,8 @@ if (!$msg || !empty($msg['is_deleted'])) {
 }
 
 $convModel = new Conversation($pdo);
-$conversation = $convModel->getById((int) $msg['conversation_id']);
-$user_id = (int) $_SESSION['user_id'];
+$conversation = $convModel->getById((string) $msg['conversation_id']);
+$user_id = (string) $_SESSION['user_id'];
 $role    = $_SESSION['role'] ?? '';
 $is_participant = $convModel->isParticipant($conversation, $user_id, $role);
 

@@ -13,7 +13,7 @@
     let sheetInput = null;
     let sheetForm = null;
     let quickInput = null;
-    let activePostId = 0;
+    let activePostId = '';
     let globalMuted = true;
     let syncTimer = 0;
     let loadingMore = false;
@@ -39,7 +39,7 @@
     }
 
     function extractPostData(card) {
-        const postId = Number(card.dataset.postId || 0);
+        const postId = String(card.dataset.postId || '');
         const headerLink = card.querySelector('a[href*="/cafes/view.php"], a[href*="/profile/view.php"]');
         const authorUrl = headerLink ? headerLink.getAttribute('href') : ('/feed/post.php?id=' + postId);
         const avatarImg = card.querySelector('a img');
@@ -214,7 +214,7 @@
         overlay.addEventListener('click', function (e) {
             const slide = e.target.closest('.pv-slide');
             if (!slide) return;
-            const pid = Number(slide.dataset.postId || 0);
+            const pid = String(slide.dataset.postId || '');
 
             if (e.target.closest('.pv-like-btn')) {
                 toggleLike(pid, slide);
@@ -445,7 +445,7 @@
         try {
             await window.higoffeLoadMoreFeed();
             document.querySelectorAll('.feed-post-card').forEach(card => {
-                const pid = Number(card.dataset.postId || 0);
+                const pid = String(card.dataset.postId || '');
                 if (!pid || seenPostIds.has(pid)) return;
                 seenPostIds.add(pid);
                 scroller.appendChild(buildSlide(extractPostData(card)));
@@ -463,7 +463,7 @@
         slides.forEach((s, i) => {
             const v = s.querySelector('.pv-video');
             if (i === idx) {
-                activePostId = Number(s.dataset.postId || 0);
+                activePostId = String(s.dataset.postId || '');
                 if (v) {
                     v.muted = globalMuted;
                     v.play().catch(() => {});
@@ -643,6 +643,6 @@
         e.stopPropagation();
         const cardImgs = Array.from(card.querySelectorAll('.lightbox-img'));
         const imgIdx = Math.max(0, cardImgs.indexOf(media));
-        openAtPost(Number(card.dataset.postId || 0), imgIdx);
+        openAtPost(String(card.dataset.postId || ''), imgIdx);
     }, true);
 })();

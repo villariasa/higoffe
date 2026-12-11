@@ -12,8 +12,8 @@ class PostImage {
         $this->pdo = $pdo;
     }
 
-    public function create(int $post_id, string $image_url, int $position): int {
-        $post_image_id = IdGenerator::next($this->pdo, 'post_images', 'post_image_id');
+    public function create(string $post_id, string $image_url, int $position): string {
+        $post_image_id = IdGenerator::ulid();
         $sql = "INSERT INTO post_images (post_image_id, post_id, image_url, position)
                 VALUES (:post_image_id, :post_id, :image_url, :position)";
         $stmt = $this->pdo->prepare($sql);
@@ -26,7 +26,7 @@ class PostImage {
         return $post_image_id;
     }
 
-    public function getForPost(int $post_id) {
+    public function getForPost(string $post_id) {
         $sql = "SELECT * FROM post_images WHERE post_id = :post_id ORDER BY position ASC";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(["post_id" => $post_id]);
@@ -44,7 +44,7 @@ class PostImage {
         $rows = $stmt->fetchAll();
         $byPost = [];
         foreach ($rows as $row) {
-            $byPost[(int) $row['post_id']][] = $row;
+            $byPost[(string) $row['post_id']][] = $row;
         }
         return $byPost;
     }

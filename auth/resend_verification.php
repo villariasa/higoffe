@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // verified — but the page shows the same message either way, so
         // this endpoint never reveals which emails are registered.
         if ($user && !$user['email_verified']) {
-            send_verification_email($pdo, $userModel, (int) $user['user_id'], $user['full_name'], $email);
+            send_verification_email($pdo, $userModel, (string) $user['user_id'], $user['full_name'], $email);
         }
     }
     $submitted = true;
