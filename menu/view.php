@@ -53,24 +53,24 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="px-4 py-4 lg:mx-auto lg:max-w-2xl lg:px-0">
     <!-- Product card -->
-    <div class="overflow-hidden rounded-2xl bg-white lg:border lg:border-stone-100">
+    <div class="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
         <?php if (!empty($product['image_url'])): ?>
-            <img src="<?= htmlspecialchars($product['image_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" decoding="async" class="lightbox-img h-56 w-full cursor-pointer object-cover lg:h-72">
+            <img src="<?= htmlspecialchars(Uploads::mediaUrl($product['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" decoding="async" class="lightbox-img max-h-80 w-full cursor-pointer bg-surface2/40 object-cover lg:max-h-96">
         <?php endif; ?>
-        <div class="p-4 lg:p-5">
+        <div class="p-4 sm:p-5">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                    <h1 class="text-lg font-black text-stone-900"><?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?></h1>
-                    <a href="/cafes/view.php?id=<?= (int) $product['cafe_id'] ?>" class="mt-0.5 flex items-center gap-1.5 text-[12px] font-semibold text-stone-500 hover:text-accent">
+                    <h1 class="text-xl font-black tracking-tight text-ink"><?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?></h1>
+                    <a href="/cafes/view.php?id=<?= (int) $product['cafe_id'] ?>" class="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-accent">
                         <?php render_avatar($product['cafe_logo_url'] ?? null, $product['cafe_name'], 'w-5 h-5'); ?>
-                        <?= htmlspecialchars($product['cafe_name'], ENT_QUOTES, 'UTF-8') ?>
+                        <span><?= htmlspecialchars($product['cafe_name'], ENT_QUOTES, 'UTF-8') ?></span>
                     </a>
                     <div class="mt-1.5"><?php render_stars(isset($product['rating_avg']) ? (float) $product['rating_avg'] : null, (int) ($product['rating_count'] ?? 0)); ?></div>
                 </div>
                 <div class="shrink-0 text-right">
-                    <p class="text-xl font-black text-coffee">&#8369;<?= number_format((float) $product['base_price'], 2) ?></p>
+                    <p class="text-xl font-black text-accent">&#8369;<?= number_format((float) $product['base_price'], 2) ?></p>
                     <button type="button" id="product-like-btn"
-                            class="mt-1 flex items-center gap-1 text-[13px] font-semibold <?= $product['liked_by_viewer'] ? 'text-accent' : 'text-stone-500' ?>"
+                            class="mt-1 inline-flex items-center gap-1 text-xs font-semibold <?= $product['liked_by_viewer'] ? 'text-accent' : 'text-muted' ?>"
                             data-product-id="<?= $product_id ?>" aria-label="Like this item">
                         <span class="heart-outline <?= $product['liked_by_viewer'] ? 'hidden' : '' ?>"><?php icon('heart', 'w-[18px] h-[18px]'); ?></span>
                         <span class="heart-solid <?= $product['liked_by_viewer'] ? '' : 'hidden' ?>"><?php icon('heart-solid', 'w-[18px] h-[18px]'); ?></span>
@@ -80,31 +80,44 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <?php if (!empty($product['description'])): ?>
-                <p class="mt-2 text-sm leading-snug text-stone-600"><?= nl2br(htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8')) ?></p>
+                <p class="mt-3 text-sm leading-relaxed text-muted"><?= nl2br(htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8')) ?></p>
             <?php endif; ?>
 
-            <div class="mt-3 flex gap-2">
+            <div class="mt-4 space-y-2">
                 <?php if ($is_customer): ?>
-                    <a href="/orders/quick_order.php?cafe_id=<?= (int) $product['cafe_id'] ?>&product_id=<?= $product_id ?>" class="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-sm font-bold text-white hover:opacity-90">
-                        <?php icon('shopping-bag', 'w-4 h-4'); ?> Order Now
+                    <a href="/orders/quick_order.php?cafe_id=<?= (int) $product['cafe_id'] ?>&product_id=<?= $product_id ?>"
+                       class="flex w-full items-center justify-center gap-2 rounded-2xl bg-accent py-3 text-sm font-extrabold text-white shadow-sm transition hover:opacity-95 active:scale-[0.99]">
+                        <?php icon('shopping-bag', 'w-4 h-4'); ?>
+                        <span>Order Now</span>
                     </a>
-                    <form method="post" action="/chat/start.php" class="flex-1">
-                        <input type="hidden" name="cafe_id" value="<?= (int) $product['cafe_id'] ?>">
-                        <button type="submit" class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-accent/40 bg-cream py-2.5 text-sm font-bold text-accent hover:border-accent">
-                            <?php icon('chat-bubble', 'w-4 h-4'); ?> Ask about this
-                        </button>
-                    </form>
+                    <div class="grid grid-cols-2 gap-2">
+                        <form method="post" action="/chat/start.php">
+                            <input type="hidden" name="cafe_id" value="<?= (int) $product['cafe_id'] ?>">
+                            <button type="submit" class="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface2 px-3 py-2.5 text-xs font-bold text-ink transition hover:border-accent hover:text-accent">
+                                <?php icon('chat-bubble', 'w-4 h-4 shrink-0'); ?>
+                                <span>Ask in chat</span>
+                            </button>
+                        </form>
+                        <a href="/feed/create_post.php?product_id=<?= $product_id ?>"
+                           class="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-line bg-surface2 px-3 py-2.5 text-xs font-bold text-ink transition hover:border-accent hover:text-accent">
+                            <?php icon('photo', 'w-4 h-4 shrink-0'); ?>
+                            <span>Share a post</span>
+                        </a>
+                    </div>
+                <?php else: ?>
+                    <a href="/feed/create_post.php?product_id=<?= $product_id ?>"
+                       class="flex w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-line bg-surface2 px-4 py-2.5 text-sm font-bold text-ink transition hover:border-accent hover:text-accent">
+                        <?php icon('photo', 'w-4 h-4 shrink-0'); ?>
+                        <span>Share a post</span>
+                    </a>
                 <?php endif; ?>
-                <a href="/feed/create_post.php?product_id=<?= $product_id ?>" class="flex <?= $is_customer ? '' : 'flex-1' ?> items-center justify-center gap-1.5 rounded-xl border border-coffee/30 bg-cream py-2.5 text-sm font-bold text-coffee hover:border-coffee px-3">
-                    <?php icon('photo', 'w-4 h-4'); ?> Share a post
-                </a>
             </div>
         </div>
     </div>
 
     <!-- Reviews -->
     <section class="mt-5">
-        <h2 class="mb-2.5 text-[15px] font-bold text-stone-900">Reviews</h2>
+        <h2 class="mb-2.5 text-sm font-extrabold text-ink">Reviews</h2>
         <div class="space-y-2.5">
             <?php if ($review_error !== ''): ?>
                 <script>document.addEventListener('DOMContentLoaded', function () { window.higoffeToast(<?= json_encode($review_error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, 'error'); });</script>
@@ -112,23 +125,23 @@ require_once __DIR__ . '/../includes/header.php';
 
             <?php if ($is_customer): ?>
                 <?php if ($can_review): ?>
-                    <form method="post" class="rounded-2xl bg-white p-4 lg:border lg:border-stone-100">
+                    <form method="post" class="rounded-2xl border border-line bg-surface p-4">
                         <input type="hidden" name="action" value="submit_review">
-                        <p class="mb-2 text-xs font-bold uppercase tracking-wide text-stone-400"><?= $own_review ? 'Update your review' : 'Write a review' ?></p>
+                        <p class="mb-2 text-xs font-bold uppercase tracking-wide text-muted"><?= $own_review ? 'Update your review' : 'Write a review' ?></p>
                         <div class="flex items-center gap-3">
-                            <select name="rating" required class="rounded-xl border border-stone-200 bg-cream p-2 text-sm focus:border-coffee focus:outline-none">
+                            <select name="rating" required class="rounded-xl border border-line bg-surface2 p-2 text-sm text-ink focus:border-accent focus:outline-none">
                                 <option value="">Rating</option>
                                 <?php for ($i = 5; $i >= 1; $i--): ?>
                                     <option value="<?= $i ?>" <?= $own_review && (int) $own_review['rating'] === $i ? 'selected' : '' ?>><?= $i ?> star<?= $i > 1 ? 's' : '' ?></option>
                                 <?php endfor; ?>
                             </select>
-                            <span class="text-[11px] text-stone-400">Verified — you've ordered this</span>
+                            <span class="text-[11px] text-muted">Verified — you've ordered this</span>
                         </div>
-                        <textarea name="review_text" rows="2" maxlength="1000" placeholder="How was it?" class="mt-2 w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm focus:border-coffee focus:outline-none"><?= htmlspecialchars($own_review['review_text'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
+                        <textarea name="review_text" rows="2" maxlength="1000" placeholder="How was it?" class="mt-2 w-full rounded-xl border border-line bg-surface2 p-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"><?= htmlspecialchars($own_review['review_text'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                         <button type="submit" class="mt-2 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:opacity-90"><?= $own_review ? 'Update review' : 'Post review' ?></button>
                     </form>
                 <?php else: ?>
-                    <p class="rounded-2xl bg-white p-3.5 text-[13px] text-stone-500 lg:border lg:border-stone-100">Reviews are from verified buyers — order this item to leave one.</p>
+                    <p class="rounded-2xl border border-line bg-surface p-3.5 text-xs text-muted">Reviews are from verified buyers — order this item to leave one.</p>
                 <?php endif; ?>
             <?php endif; ?>
 
@@ -136,21 +149,21 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php render_empty_state('star', 'No reviews yet'); ?>
             <?php else: ?>
                 <?php foreach ($reviews as $review): ?>
-                    <div class="rounded-2xl bg-white p-4 lg:border lg:border-stone-100">
+                    <div class="rounded-2xl border border-line bg-surface p-4">
                         <div class="flex items-center gap-2.5">
                             <?php render_avatar($review['reviewer_avatar_url'] ?? null, $review['reviewer_name'], 'w-8 h-8'); ?>
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-[13px] font-bold text-stone-900"><?= htmlspecialchars($review['reviewer_name'], ENT_QUOTES, 'UTF-8') ?></p>
-                                <p class="text-[10px] text-stone-400"><?= htmlspecialchars(time_ago($review['created_at']), ENT_QUOTES, 'UTF-8') ?> · Verified order</p>
+                                <p class="truncate text-xs font-bold text-ink"><?= htmlspecialchars($review['reviewer_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <p class="text-[10px] text-muted"><?= htmlspecialchars(time_ago($review['created_at']), ENT_QUOTES, 'UTF-8') ?> &middot; Verified order</p>
                             </div>
                             <span class="inline-flex shrink-0 items-center gap-0.5">
                                 <?php for ($i = 1; $i <= 5; $i++): ?>
-                                    <?php icon($i <= (int) $review['rating'] ? 'star-solid' : 'star', 'w-3.5 h-3.5 ' . ($i <= (int) $review['rating'] ? 'text-amber-400' : 'text-stone-300')); ?>
+                                    <?php icon($i <= (int) $review['rating'] ? 'star-solid' : 'star', 'w-3.5 h-3.5 ' . ($i <= (int) $review['rating'] ? 'text-amber-400' : 'text-muted/40')); ?>
                                 <?php endfor; ?>
                             </span>
                         </div>
                         <?php if (!empty($review['review_text'])): ?>
-                            <p class="mt-2 whitespace-pre-wrap text-sm text-stone-700"><?= htmlspecialchars($review['review_text'], ENT_QUOTES, 'UTF-8') ?></p>
+                            <p class="mt-2 whitespace-pre-wrap text-sm text-ink"><?= htmlspecialchars($review['review_text'], ENT_QUOTES, 'UTF-8') ?></p>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
@@ -170,7 +183,7 @@ document.getElementById('product-like-btn').addEventListener('click', async func
     const data = await res.json();
     btn.querySelector('.like-count').textContent = data.like_count;
     btn.classList.toggle('text-accent', data.liked);
-    btn.classList.toggle('text-stone-500', !data.liked);
+    btn.classList.toggle('text-muted', !data.liked);
     btn.querySelector('.heart-outline').classList.toggle('hidden', data.liked);
     btn.querySelector('.heart-solid').classList.toggle('hidden', !data.liked);
 });
