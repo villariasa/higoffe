@@ -1,4 +1,4 @@
-// Full-screen Instagram Reels-style vertical snap viewer for feed posts & Sips.
+// Full-screen vertical snap viewer for Higoffe Moments & Sips.
 // Clicking any Sip video or Moment image inside a .feed-post-card opens this
 // viewer at that post and lets the user scroll vertically through all posts.
 (function () {
@@ -7,7 +7,6 @@
 
     let overlay = null;
     let scroller = null;
-    let mainBar = null;
     let commentSheet = null;
     let sheetPreview = null;
     let sheetList = null;
@@ -24,6 +23,19 @@
         return String(s ?? '').replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
+    }
+
+    function syncVisualViewport() {
+        if (!overlay || overlay.classList.contains('hidden')) return;
+        const vv = window.visualViewport;
+        const h = vv ? vv.height : window.innerHeight;
+        const top = vv ? vv.offsetTop : 0;
+        overlay.style.height = h + 'px';
+        overlay.style.top = top + 'px';
+        if (commentSheet && !commentSheet.classList.contains('hidden')) {
+            commentSheet.style.height = h + 'px';
+            commentSheet.style.top = top + 'px';
+        }
     }
 
     function extractPostData(card) {
@@ -44,6 +56,13 @@
             caption = captionPlain.textContent.trim();
         }
 
+        // Higoffe-unique metadata: Daily Brew tag + tagged café/product link
+        const brewTagEl = card.querySelector('.bg-accent\\/15');
+        const brewTag = brewTagEl ? brewTagEl.textContent.trim() : '';
+        const productChip = card.querySelector('a[href*="/menu/view.php"]');
+        const productUrl = productChip ? productChip.getAttribute('href') : '';
+        const productName = productChip ? (productChip.querySelector('p.font-bold, p.font-semibold, .truncate')?.textContent.trim() || 'View item') : '';
+
         const sipVideo = card.querySelector('.sip-video');
         const videoSrc = sipVideo ? sipVideo.getAttribute('src') : '';
         const imgs = Array.from(card.querySelectorAll('.lightbox-img')).map(i => i.getAttribute('src')).filter(Boolean);
@@ -58,6 +77,7 @@
 
         return {
             postId, authorUrl, avatarSrc, authorName, caption,
+            brewTag, productUrl, productName,
             videoSrc, imgs, likeCount, liked, commentCount, saved, card
         };
     }
@@ -97,7 +117,7 @@
     function buildOverlay() {
         overlay = document.createElement('div');
         overlay.id = 'higoffe-post-viewer';
-        overlay.className = 'fixed inset-0 z-[120] hidden h-[100dvh] flex-col bg-black text-white select-none';
+        overlay.className = 'fixed inset-0 z-[120] hidden flex-col bg-black text-white select-none overflow-hidden';
         overlay.innerHTML =
             '<div id="pv-top-bar" class="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent px-3 py-3">' +
             '  <button type="button" id="pv-close-btn" aria-label="Back" class="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm hover:bg-black/60">' +
@@ -112,32 +132,28 @@
             '<div id="pv-scroller" class="no-scrollbar min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain"></div>' +
             '<div id="pv-main-bar" class="shrink-0 bg-black px-3 pb-3 pt-2">' +
             '  <button type="button" id="pv-open-comments-bar" class="flex w-full items-center rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-left text-xs text-white/65 hover:bg-white/15">' +
-            '    Add comment...' +
+            '    Share a thought...' +
             '  </button>' +
             '</div>' +
-            '<div id="pv-comment-sheet" class="fixed inset-0 z-40 hidden h-[100dvh] flex-col bg-black">' +
-            '  <div id="pv-sheet-preview" class="relative shrink-0 overflow-hidden bg-black px-3 pt-2 pb-2"></div>' +
+            '<div id="pv-comment-sheet" class="fixed inset-x-0 top-0 z-40 hidden flex-col overflow-hidden bg-black">' +
+            '  <div id="pv-sheet-preview" class="relative shrink-0 overflow-hidden bg-black px-3 py-2" style="max-height:26%;"></div>' +
             '  <div class="flex min-h-0 flex-1 flex-col rounded-t-3xl border-t border-white/10 bg-neutral-900">' +
-            '    <div class="flex flex-col items-center pt-2">' +
+            '    <div class="flex shrink-0 flex-col items-center pt-2">' +
             '      <span class="h-1 w-10 rounded-full bg-white/25"></span>' +
             '      <div class="flex w-full items-center justify-between px-4 py-2">' +
             '        <span class="text-sm font-extrabold text-white">Comments</span>' +
             '        <button type="button" id="pv-sheet-close" aria-label="Close comments" class="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-sm text-white/80 hover:bg-white/20">&times;</button>' +
             '      </div>' +
             '    </div>' +
-            '    <div id="pv-sheet-list" class="min-h-0 flex-1 space-y-4 overflow-y-auto border-t border-white/10 px-4 py-3"></div>' +
-            '    <div class="no-scrollbar flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-white/10 bg-neutral-900 px-3 py-2">' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="❤️">❤️</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="🙌">🙌</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="🔥">🔥</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="👏">👏</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😢">😢</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😍">😍</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😮">😮</button>' +
-            '      <button type="button" class="pv-emoji-btn text-xl leading-none active:scale-90" data-emoji="😂">😂</button>' +
+            '    <div id="pv-sheet-list" class="min-h-0 flex-1 space-y-3.5 overflow-y-auto border-t border-white/10 px-4 py-3"></div>' +
+            '    <div class="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-t border-white/10 bg-neutral-900 px-3 py-2">' +
+            '      <button type="button" class="pv-quick-chip shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/15" data-text="Looks delicious!">Looks delicious!</button>' +
+            '      <button type="button" class="pv-quick-chip shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/15" data-text="Must try this!">Must try!</button>' +
+            '      <button type="button" class="pv-quick-chip shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/15" data-text="Where is this café?">Where is this?</button>' +
+            '      <button type="button" class="pv-quick-chip shrink-0 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/15" data-text="Great brew!">Great brew!</button>' +
             '    </div>' +
             '    <form id="pv-sheet-form" class="flex shrink-0 items-center gap-2 bg-neutral-950 px-3 py-2.5">' +
-            '      <input type="text" id="pv-sheet-input" placeholder="Add a comment..." class="min-w-0 flex-1 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs text-white placeholder:text-white/55 focus:border-white/40 focus:outline-none">' +
+            '      <input type="text" id="pv-sheet-input" placeholder="Share a thought..." class="min-w-0 flex-1 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs text-white placeholder:text-white/55 focus:border-white/40 focus:outline-none">' +
             '      <button type="submit" class="rounded-full bg-accent px-4 py-2 text-xs font-bold text-white hover:opacity-90">Post</button>' +
             '    </form>' +
             '  </div>' +
@@ -145,13 +161,18 @@
 
         document.body.appendChild(overlay);
         scroller = overlay.querySelector('#pv-scroller');
-        mainBar = overlay.querySelector('#pv-main-bar');
         commentSheet = overlay.querySelector('#pv-comment-sheet');
         sheetPreview = overlay.querySelector('#pv-sheet-preview');
         sheetList = overlay.querySelector('#pv-sheet-list');
         sheetInput = overlay.querySelector('#pv-sheet-input');
         sheetForm = overlay.querySelector('#pv-sheet-form');
         quickInput = overlay.querySelector('#pv-open-comments-bar');
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncVisualViewport);
+            window.visualViewport.addEventListener('scroll', syncVisualViewport);
+        }
+        window.addEventListener('resize', syncVisualViewport);
 
         overlay.querySelector('#pv-close-btn').addEventListener('click', closeViewer);
         overlay.querySelector('#pv-sheet-close').addEventListener('click', closeCommentsSheet);
@@ -166,9 +187,9 @@
         });
 
         commentSheet.addEventListener('click', function (e) {
-            const emojiBtn = e.target.closest('.pv-emoji-btn');
-            if (emojiBtn) {
-                sheetInput.value = (sheetInput.value ? sheetInput.value + ' ' : '') + emojiBtn.dataset.emoji;
+            const chip = e.target.closest('.pv-quick-chip');
+            if (chip) {
+                sheetInput.value = (sheetInput.value ? sheetInput.value + ' ' : '') + chip.dataset.text;
                 sheetInput.focus();
                 return;
             }
@@ -294,32 +315,31 @@
         if (!card) return;
         const p = extractPostData(card);
 
-        // Compact top preview (Instagram-style docked post above comments sheet)
         let previewMedia = '';
         if (p.videoSrc) {
-            previewMedia = `<video src="${esc(p.videoSrc)}" playsinline loop autoplay ${globalMuted ? 'muted' : ''} class="mx-auto max-h-[26dvh] w-full rounded-2xl bg-neutral-950 object-contain"></video>`;
+            previewMedia = `<video src="${esc(p.videoSrc)}" playsinline loop autoplay ${globalMuted ? 'muted' : ''} class="mx-auto h-full max-h-36 w-full rounded-2xl bg-neutral-950 object-contain"></video>`;
         } else if (p.imgs.length) {
-            previewMedia = `<img src="${esc(p.imgs[0])}" alt="" class="mx-auto max-h-[26dvh] w-full rounded-2xl bg-neutral-950 object-contain">`;
+            previewMedia = `<img src="${esc(p.imgs[0])}" alt="" class="mx-auto h-full max-h-36 w-full rounded-2xl bg-neutral-950 object-contain">`;
         } else {
-            previewMedia = `<div class="rounded-2xl bg-neutral-900 px-4 py-4 text-center text-xs text-white/85">${esc(p.caption || p.authorName)}</div>`;
+            previewMedia = `<div class="rounded-2xl bg-neutral-900 px-4 py-3 text-center text-xs text-white/85">${esc(p.caption || p.authorName)}</div>`;
         }
         sheetPreview.innerHTML = previewMedia +
-            `<button type="button" id="pv-sheet-preview-close" aria-label="Back to post" class="absolute left-5 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/80">` +
+            `<button type="button" id="pv-sheet-preview-close" aria-label="Back to post" class="absolute left-5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/80">` +
             `  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>` +
             `</button>`;
 
-        // Pause background scroller video while sheet preview plays
         scroller.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause(); });
 
         const comments = extractCommentsFromCard(card);
         if (!comments.length) {
-            sheetList.innerHTML = '<p class="pv-empty-comments py-8 text-center text-xs text-white/50">No comments yet. Start the conversation!</p>';
+            sheetList.innerHTML = '<p class="pv-empty-comments py-6 text-center text-xs text-white/50">No comments yet. Share the first thought!</p>';
         } else {
             sheetList.innerHTML = comments.map(renderCommentRowHtml).join('');
         }
 
         commentSheet.classList.remove('hidden');
         commentSheet.classList.add('flex');
+        syncVisualViewport();
         sheetInput.focus();
     }
 
@@ -328,6 +348,7 @@
         sheetPreview.innerHTML = '';
         commentSheet.classList.add('hidden');
         commentSheet.classList.remove('flex');
+        syncVisualViewport();
         syncActiveSlide();
     }
 
@@ -455,12 +476,20 @@
             ? `<img src="${esc(p.avatarSrc)}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-white/40">`
             : `<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold">${esc(p.authorName.charAt(0).toUpperCase())}</div>`;
 
+        const higoffeMeta = [];
+        if (p.brewTag) {
+            higoffeMeta.push(`<span class="inline-flex items-center rounded-full bg-accent/90 px-2.5 py-0.5 text-[10px] font-extrabold text-white">${esc(p.brewTag)}</span>`);
+        }
+        if (p.productUrl) {
+            higoffeMeta.push(`<a href="${esc(p.productUrl)}" class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm hover:bg-white/25">Order · ${esc(p.productName)} &rarr;</a>`);
+        }
+
         const slide = document.createElement('section');
         slide.className = 'pv-slide relative flex h-full w-full snap-start snap-always items-center justify-center overflow-hidden bg-black';
         slide.dataset.postId = String(p.postId);
         slide.innerHTML = `
             <div class="flex h-full w-full items-center justify-center">${mediaHtml}</div>
-            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
             <div class="absolute bottom-6 right-3 z-20 flex flex-col items-center gap-5">
                 <button type="button" class="pv-like-btn flex flex-col items-center gap-1" data-liked="${p.liked ? '1' : '0'}">
                     <svg class="h-7 w-7 drop-shadow ${p.liked ? 'text-rose-500' : 'text-white'}" fill="${p.liked ? 'currentColor' : 'none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
@@ -478,6 +507,7 @@
                 </button>
             </div>
             <div class="absolute bottom-5 left-4 right-16 z-20 space-y-2">
+                ${higoffeMeta.length ? `<div class="flex flex-wrap items-center gap-1.5">${higoffeMeta.join('')}</div>` : ''}
                 <a href="${esc(p.authorUrl)}" class="inline-flex items-center gap-2.5">
                     ${avatarHtml}
                     <span class="text-sm font-extrabold drop-shadow">${esc(p.authorName)}</span>
@@ -511,6 +541,7 @@
         overlay.classList.remove('hidden');
         overlay.classList.add('flex');
         document.body.style.overflow = 'hidden';
+        syncVisualViewport();
         syncMuteUI();
 
         requestAnimationFrame(function () {
@@ -532,7 +563,7 @@
     window.HigoffePostViewer = { openAtPost, closeViewer };
 
     // Capture phase so clicking a feed post's .lightbox-img opens the vertical
-    // Reels/Moments viewer instead of the static single-image lightbox.
+    // Moments & Sips viewer instead of the static single-image lightbox.
     document.addEventListener('click', function (e) {
         if (e.target.closest('#higoffe-post-viewer')) return;
         const card = e.target.closest('.feed-post-card');
