@@ -301,9 +301,9 @@ require_once __DIR__ . '/../includes/header.php';
     </aside>
 </div>
 
-<!-- Mobile Order Panel Bottom Sheet -->
-<div id="mobile-order-sheet" class="fixed inset-0 z-[75] hidden bg-black/50 backdrop-blur-sm lg:hidden">
-    <div class="absolute inset-x-0 bottom-0 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-line bg-surface text-ink shadow-2xl">
+<!-- Order Panel / Cash Register Modal Slider (mobile bottom sheet + desktop right slider) -->
+<div id="mobile-order-sheet" class="fixed inset-0 z-[75] hidden bg-black/50 opacity-0 backdrop-blur-sm transition-opacity duration-200">
+    <div id="mobile-order-sheet-panel" class="absolute inset-x-0 bottom-0 flex max-h-[82dvh] translate-y-full flex-col rounded-t-3xl border-t border-line bg-surface text-ink shadow-2xl transition-transform duration-200 ease-out lg:inset-y-0 lg:left-auto lg:right-0 lg:max-h-none lg:w-[400px] lg:translate-y-0 lg:translate-x-full lg:rounded-none lg:rounded-l-3xl lg:border-l lg:border-t-0">
         <div class="flex items-center justify-between border-b border-line px-4 py-3">
             <span class="text-sm font-extrabold"><?= ($role === 'seller' && !$is_peer) ? 'Cash Register' : ($is_peer ? 'Chat Info' : 'Order & Café Info') ?></span>
             <button type="button" id="close-mobile-order-sheet" class="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface2">&times;</button>
@@ -689,11 +689,36 @@ require_once __DIR__ . '/../includes/header.php';
     newMsgPill.addEventListener('click', () => { list.scrollTop = list.scrollHeight; newMsgPill.classList.add('hidden'); });
     list.addEventListener('scroll', () => { if (isNearBottom()) newMsgPill.classList.add('hidden'); });
 
-    // Mobile Order Bottom Sheet
-    document.getElementById('open-mobile-order-sheet')?.addEventListener('click', () => mobileSheet?.classList.remove('hidden'));
-    mobileBar?.addEventListener('click', () => mobileSheet?.classList.remove('hidden'));
-    document.getElementById('close-mobile-order-sheet')?.addEventListener('click', () => mobileSheet?.classList.add('hidden'));
-    mobileSheet?.addEventListener('click', e => { if (e.target === mobileSheet) mobileSheet.classList.add('hidden'); });
+    // Order / Cash Register Modal Slider
+    const mobileSheetPanel = document.getElementById('mobile-order-sheet-panel');
+    function openOrderSheet() {
+        if (!mobileSheet) return;
+        mobileSheet.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            mobileSheet.classList.remove('opacity-0');
+            if (mobileSheetPanel) {
+                mobileSheetPanel.classList.remove('translate-y-full', 'lg:translate-x-full');
+            }
+        });
+    }
+    function closeOrderSheet() {
+        if (!mobileSheet) return;
+        mobileSheet.classList.add('opacity-0');
+        if (mobileSheetPanel) {
+            mobileSheetPanel.classList.add('translate-y-full', 'lg:translate-x-full');
+        }
+        setTimeout(() => mobileSheet.classList.add('hidden'), 200);
+    }
+    document.getElementById('open-mobile-order-sheet')?.addEventListener('click', openOrderSheet);
+    mobileBar?.addEventListener('click', openOrderSheet);
+    document.getElementById('close-mobile-order-sheet')?.addEventListener('click', closeOrderSheet);
+    mobileSheet?.addEventListener('click', e => { if (e.target === mobileSheet) closeOrderSheet(); });
+    list.addEventListener('click', e => {
+        if (e.target.closest('.manage-order-btn')) {
+            refreshOrderPanels();
+            openOrderSheet();
+        }
+    });
 
     // Inline Pay Modal (PayMongo QR + Poll + Test Simulate)
     const payOverlay = document.getElementById('pay-modal-overlay');

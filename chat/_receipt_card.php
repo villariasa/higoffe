@@ -101,10 +101,11 @@ $items = $order['items'] ?? [];
                 <p class="mt-1 text-center text-[10px] text-muted">GCash &middot; Maya &middot; QR Ph or upload proof</p>
             <?php endif; ?>
         <?php else: ?>
-            <a href="/orders/view.php?id=<?= $oid ?>"
-               class="block w-full rounded-xl border border-line bg-surface2 py-2 text-center text-xs font-bold text-ink hover:border-accent hover:text-accent">
-                Manage Order #<?= $oid ?> &rarr;
-            </a>
+            <button type="button"
+                    class="manage-order-btn block w-full rounded-xl border border-line bg-surface2 py-2 text-center text-xs font-bold text-ink transition hover:border-accent hover:text-accent"
+                    data-order-id="<?= $oid ?>">
+                Manage Order #<?= $oid ?>
+            </button>
         <?php endif; ?>
     </div>
 </div>
