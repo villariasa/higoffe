@@ -75,6 +75,12 @@
         const videos = document.querySelectorAll('.sip-video');
         if (!videos.length) return;
 
+        const viewer = document.getElementById('higoffe-post-viewer');
+        if (viewer && !viewer.classList.contains('hidden')) {
+            videos.forEach(autoPause);
+            return;
+        }
+
         const vh = window.innerHeight || document.documentElement.clientHeight;
         const vc = vh / 2;
         let best = null;
@@ -90,7 +96,7 @@
             const visH = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
             const ratio = rect.height > 0 ? visH / rect.height : 0;
 
-            if (ratio < 0.35) {
+            if (ratio < 0.5 || rect.bottom < vc || rect.top > vc) {
                 autoPause(v);
                 delete v.dataset.userPaused;
                 return;
@@ -98,8 +104,7 @@
 
             const center = (rect.top + rect.bottom) / 2;
             const dist = Math.abs(center - vc);
-            const inCenterBand = (rect.top <= vc && rect.bottom >= vc) || ratio >= 0.55;
-            if (inCenterBand && dist < bestDist) {
+            if (dist < bestDist) {
                 bestDist = dist;
                 best = v;
             }

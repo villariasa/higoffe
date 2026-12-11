@@ -309,6 +309,16 @@ require_once __DIR__ . '/../includes/header.php';
     topBtn?.addEventListener('click', () => fetchFeed({ scrollToTop: true }));
     loadMoreBtn?.addEventListener('click', () => fetchFeed({ append: true }));
 
+    // Auto-load next posts when scrolling near the bottom of the feed
+    if (loadMoreBtn && 'IntersectionObserver' in window) {
+        const feedEndObs = new IntersectionObserver((entries) => {
+            if (entries.some(e => e.isIntersecting) && !isLoading && loadMoreBtn.textContent.trim() !== 'No more posts') {
+                fetchFeed({ append: true });
+            }
+        }, { rootMargin: '400px 0px' });
+        feedEndObs.observe(loadMoreBtn);
+    }
+
     window.addEventListener('scroll', () => {
         if (!topBtn) return;
         const show = window.scrollY > 360;

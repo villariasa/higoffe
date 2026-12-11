@@ -199,6 +199,14 @@
         });
 
         scroller.addEventListener('scroll', function () {
+            const vh = scroller.clientHeight || window.innerHeight;
+            const idx = Math.round(scroller.scrollTop / vh);
+            scroller.querySelectorAll('.pv-slide').forEach((s, i) => {
+                if (i !== idx) {
+                    const v = s.querySelector('.pv-video');
+                    if (v && !v.paused) v.pause();
+                }
+            });
             clearTimeout(syncTimer);
             syncTimer = setTimeout(syncActiveSlide, 60);
         }, { passive: true });
