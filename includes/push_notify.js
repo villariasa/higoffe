@@ -5,8 +5,9 @@
 (function () {
     const KEY_LAST_ID = 'higoffe_notif_last_id_' + (window.HIGOFFE_USER_ID || 0);
     const KEY_ASKED = 'higoffe_notif_asked_' + (window.HIGOFFE_USER_ID || 0);
-    const POLL_MS = 12000;
+    const POLL_MS = 4000;
     let pollTimer = null;
+    let pollInFlight = false;
 
     function supported() {
         return 'Notification' in window;
@@ -16,35 +17,108 @@
         return parseInt(localStorage.getItem(KEY_LAST_ID), 10) || 0;
     }
 
-    function fire(n) {
-        try {
-            const browserNotif = new Notification('Higoffe', {
-                body: n.body,
-                icon: '/assets/images/favicon-32x32.png',
-                tag: 'higoffe-notif-' + n.notification_id
+    function updateBadge(el, count, compact) {
+        if (!el) return;
+        let badge = el.querySelector('span.absolute, span.rounded-full.bg-accent');
+        if (count <= 0) {
+            if (badge) badge.remove();
+            return;
+        }
+        const label = count > (compact ? 9 : 99) ? (compact ? '9+' : '99+') : String(count);
+        if (!badge) {
+            badge = document.createElement('span');
+            if (compact) {
+                badge.className = 'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-white';
+            } else if (el.classList.contains('fixed') || el.id === 'mini-messenger-toggle') {
+                badge.className = 'absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white';
+            } else {
+                badge.className = 'flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-white';
+            }
+            el.appendChild(badge);
+        }
+        badge.textContent = label;
+    }
+
+    function syncLiveBadges(unreadNotifs, unreadMsgs) {
+        if (typeof unreadNotifs === 'number') {
+            document.querySelectorAll('[data-tour="notif-bell"]').forEach(function (el) {
+                const isMobile = el.classList.contains('h-8');
+                updateBadge(el, unreadNotifs, isMobile);
             });
-            browserNotif.onclick = function () {
-                window.focus();
-                if (n.link) window.location.href = n.link;
-                browserNotif.close();
-            };
-        } catch (err) { /* some browsers throw if the tab isn't focused/visible — safe to ignore */ }
+        }
+        if (typeof unreadMsgs === 'number') {
+            const miniBtn = document.getElementById('mini-messenger-toggle');
+            if (miniBtn) {
+                let mb = document.getElementById('mini-messenger-badge');
+                if (unreadMsgs <= 0) {
+                    if (mb) mb.remove();
+                } else {
+                    if (!mb) {
+                        mb = document.createElement('span');
+                        mb.id = 'mini-messenger-badge';
+                        mb.className = 'absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white';
+                        miniBtn.appendChild(mb);
+                    }
+                    mb.textContent = unreadMsgs > 99 ? '99+' : String(unreadMsgs);
+                }
+            }
+            document.querySelectorAll('a[href="/chat/inbox.php"], a[href="/queue/index.php"]').forEach(function (el) {
+                const isMobile = el.classList.contains('h-8');
+                updateBadge(el, unreadMsgs, isMobile);
+            });
+        }
+    }
+
+    function isAlreadyOnLink(link) {
+        if (!link) return false;
+        const current = window.location.pathname + window.location.search;
+        return current === link;
+    }
+
+    function fire(n) {
+        if (!isAlreadyOnLink(n.link) && typeof window.higoffeToast === 'function') {
+            window.higoffeToast(n.body, 'info');
+        }
+        if (supported() && Notification.permission === 'granted') {
+            try {
+                const browserNotif = new Notification('Higoffe', {
+                    body: n.body,
+                    icon: '/assets/images/favicon-32x32.png',
+                    tag: 'higoffe-notif-' + n.notification_id
+                });
+                browserNotif.onclick = function () {
+                    window.focus();
+                    if (n.link) window.location.href = n.link;
+                    browserNotif.close();
+                };
+            } catch (err) { /* some browsers throw if the tab isn't focused/visible — safe to ignore */ }
+        }
     }
 
     async function poll() {
-        if (!document.body.contains(document.body)) { return; } // no-op guard, body always present
+        if (document.hidden || pollInFlight) return;
+        pollInFlight = true;
         try {
-            const res = await fetch('/poll_notifications.php?after_id=' + lastId());
+            const res = await fetch('/poll_notifications.php?after_id=' + lastId(), { cache: 'no-store' });
             const data = await res.json();
-            (data.notifications || []).forEach(fire);
+            const rows = data.notifications || [];
+            if (rows.length) {
+                rows.forEach(fire);
+                window.dispatchEvent(new CustomEvent('higoffe:new-notifications', { detail: rows }));
+            }
             if (data.latest_id) localStorage.setItem(KEY_LAST_ID, data.latest_id);
+            syncLiveBadges(data.unread_notifications, data.unread_messages);
         } catch (err) { /* network hiccup — next interval retries */ }
+        finally { pollInFlight = false; }
     }
 
     function startPolling() {
         if (pollTimer) return;
         poll();
         pollTimer = setInterval(poll, POLL_MS);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) poll();
+        });
     }
 
     function showAskBanner() {
@@ -93,16 +167,17 @@
     }
 
     function init() {
-        if (!window.HIGOFFE_USER_ID || !supported()) return;
+        if (!window.HIGOFFE_USER_ID) return;
 
-        if (Notification.permission === 'granted') {
-            startPolling();
-        } else if (Notification.permission === 'default') {
+        // Always poll for live in-app notifications and unread badges.
+        startPolling();
+
+        if (supported() && Notification.permission === 'default') {
             // Don't compete with the guided tour's spotlight positioning.
             if (window.HigoffeTour && !window.HigoffeTour.isDone('shell')) return;
             showAskBanner();
         }
-        // permission === 'denied' — nothing to do, browser won't re-prompt.
+        // permission === 'denied' — browser won't re-prompt, but in-app toasts/badges still work.
     }
 
     document.addEventListener('DOMContentLoaded', init);

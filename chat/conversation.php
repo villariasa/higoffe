@@ -932,16 +932,60 @@ require_once __DIR__ . '/../includes/header.php';
 
     async function sendText(body) {
         if (!body) return;
-        const payload = new URLSearchParams({ conversation_id: conversationId, body });
-        if (replyToId) payload.append('reply_to_message_id', replyToId);
-        await fetch('/chat/send_message.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: payload.toString()
+        const savedReplyTo = replyToId;
+        const tempId = 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const optimisticEl = renderBubble({
+            message_id: tempId,
+            sender_user_id: myUserId,
+            message_type: 'text',
+            body: body,
+            created_at: new Date().toISOString(),
+            reply_to_message_id: savedReplyTo || null,
+            reply_to_body: savedReplyTo ? (replyTextEl.textContent || '') : '',
+            reply_to_sender_name: savedReplyTo ? (replySenderEl.textContent || '') : ''
         });
-        clearReplyMode();
-        await poll();
+        optimisticEl.style.opacity = '0.72';
+        list.appendChild(optimisticEl);
         list.scrollTop = list.scrollHeight;
+        clearReplyMode();
+
+        try {
+            const payload = new URLSearchParams({ conversation_id: conversationId, body });
+            if (savedReplyTo) payload.append('reply_to_message_id', savedReplyTo);
+            const res = await fetch('/chat/send_message.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: payload.toString()
+            });
+            const data = await res.json();
+            if (!res.ok || !data || !data.success || !data.message_id) {
+                throw new Error('Send failed');
+            }
+            const realId = Number(data.message_id);
+            afterId = Math.max(afterId, realId);
+            const existing = list.querySelector('[data-message-id="' + realId + '"]');
+            if (existing && existing !== optimisticEl) {
+                optimisticEl.remove();
+            } else {
+                optimisticEl.id = 'msg-' + realId;
+                optimisticEl.dataset.messageId = String(realId);
+                optimisticEl.style.opacity = '1';
+                optimisticEl.querySelectorAll('[data-message-id]').forEach(el => {
+                    el.dataset.messageId = String(realId);
+                });
+                const rxRow = optimisticEl.querySelector('.msg-reactions-row');
+                if (rxRow) rxRow.dataset.reactionsFor = String(realId);
+            }
+        } catch (err) {
+            optimisticEl.style.opacity = '1';
+            const bubble = optimisticEl.querySelector('.msg-bubble');
+            if (bubble) {
+                const failNote = document.createElement('span');
+                failNote.className = 'mt-1 block text-[10px] font-semibold text-red-300';
+                failNote.textContent = 'Failed to send';
+                bubble.appendChild(failNote);
+            }
+        }
     }
 
     document.getElementById('send-form').addEventListener('submit', async function (e) {

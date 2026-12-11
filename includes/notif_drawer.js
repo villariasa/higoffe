@@ -6,6 +6,10 @@
     let panel = null;
     let loaded = false;
 
+    window.addEventListener('higoffe:new-notifications', function () {
+        loaded = false;
+    });
+
     function parseTimestamp(iso) {
         if (!iso) return NaN;
         let s = String(iso).trim().replace(' ', 'T');

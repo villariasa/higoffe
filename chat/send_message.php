@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../config/Uploads.php';
 require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Message.php';
+require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 
 $conversation_id     = (int) ($_POST['conversation_id'] ?? 0);
@@ -44,4 +45,37 @@ $conversationModel->touchLastMessageAt($conversation_id, $message_id);
 $conversationModel->clearTyping($conversation_id, $slot);
 $conversationModel->markRead($conversation_id, $slot, $message_id);
 
-echo json_encode(["success" => true, "message_id" => $message_id]);
+$receiver_id = 0;
+if (($conversation['conversation_type'] ?? 'cafe') === 'peer') {
+    $receiver_id = ((int) $conversation['customer_user_id'] === $user_id)
+        ? (int) ($conversation['peer_user_id'] ?? 0)
+        : (int) $conversation['customer_user_id'];
+} elseif ($role === 'customer') {
+    $receiver_id = (int) ($conversation['assigned_seller_user_id'] ?? 0);
+    if ($receiver_id <= 0 && !empty($conversation['cafe_id'])) {
+        $ownerStmt = $pdo->prepare("SELECT owner_user_id FROM cafes WHERE cafe_id = :cid LIMIT 1");
+        $ownerStmt->execute(['cid' => (int) $conversation['cafe_id']]);
+        $receiver_id = (int) ($ownerStmt->fetchColumn() ?: 0);
+    }
+} else {
+    $receiver_id = (int) $conversation['customer_user_id'];
+}
+
+if ($receiver_id > 0 && $receiver_id !== $user_id) {
+    $sender_name = trim((string) ($_SESSION['full_name'] ?? 'Someone'));
+    if ($sender_name === '') $sender_name = 'Someone';
+    $preview = $message_type === 'image'
+        ? 'Sent a photo'
+        : (function_exists('mb_strimwidth') ? mb_strimwidth($body, 0, 80, '…') : substr($body, 0, 80));
+    (new Notification($pdo))->create(
+        $receiver_id,
+        $sender_name . ': ' . $preview,
+        '/chat/conversation.php?id=' . $conversation_id
+    );
+}
+
+echo json_encode([
+    "success"    => true,
+    "message_id" => $message_id,
+    "created_at" => gmdate('Y-m-d\TH:i:s\Z'),
+]);
