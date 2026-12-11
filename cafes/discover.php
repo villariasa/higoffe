@@ -7,8 +7,10 @@ require_once __DIR__ . '/../includes/components.php';
 
 $keyword = (string) trim($_GET['q'] ?? '');
 $filter  = (string) trim($_GET['filter'] ?? '');
-$lat     = isset($_GET['lat']) && is_numeric($_GET['lat']) ? (float) $_GET['lat'] : null;
-$lng     = isset($_GET['lng']) && is_numeric($_GET['lng']) ? (float) $_GET['lng'] : null;
+$raw_lat = $_GET['lat'] ?? $_COOKIE['higoffe_lat'] ?? null;
+$raw_lng = $_GET['lng'] ?? $_COOKIE['higoffe_lng'] ?? null;
+$lat     = ($raw_lat !== null && is_numeric($raw_lat)) ? (float) $raw_lat : null;
+$lng     = ($raw_lng !== null && is_numeric($raw_lng)) ? (float) $raw_lng : null;
 
 $pdo = (new Database())->connect();
 $cafeModel = new Cafe($pdo);

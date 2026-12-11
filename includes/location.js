@@ -42,12 +42,24 @@
         }
     }
 
+    function syncCookies(lat, lng) {
+        try {
+            document.cookie = 'higoffe_lat=' + encodeURIComponent(lat) + ';path=/;max-age=2592000;SameSite=Lax';
+            document.cookie = 'higoffe_lng=' + encodeURIComponent(lng) + ';path=/;max-age=2592000;SameSite=Lax';
+        } catch (e) {}
+    }
+
+    function hasCoordCookies() {
+        return document.cookie.indexOf('higoffe_lat=') !== -1 && document.cookie.indexOf('higoffe_lng=') !== -1;
+    }
+
     function stored() {
         const lat = sessionStorage.getItem(KEY_LAT) || localStorage.getItem(KEY_LAT);
         const lng = sessionStorage.getItem(KEY_LNG) || localStorage.getItem(KEY_LNG);
         if (lat && lng) {
             sessionStorage.setItem(KEY_LAT, lat);
             sessionStorage.setItem(KEY_LNG, lng);
+            syncCookies(lat, lng);
             return { lat: lat, lng: lng };
         }
         return null;
@@ -232,8 +244,9 @@
             });
         });
 
-        // Auto-apply stored coords if page wants location but URL lacks params
-        if (coords && !urlHasCoords && isPageWantingLocation()) {
+        // Only redirect once if the server didn't already receive coords via cookie
+        if (coords && !urlHasCoords && !hasCoordCookies() && isPageWantingLocation()) {
+            syncCookies(coords.lat, coords.lng);
             visitWithCoords(coords);
             return;
         }

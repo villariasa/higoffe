@@ -78,14 +78,20 @@ $unread_messages = 0;
 $theme_pref = $_SESSION['theme_pref'] ?? 'system';
 
 if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
-    require_once __DIR__ . '/../models/Notification.php';
-    require_once __DIR__ . '/../models/Conversation.php';
-    require_once __DIR__ . '/../models/User.php';
     $uid = (int) $_SESSION['user_id'];
-    $unread_notifications = (new Notification($pdo))->countUnread($uid);
-    $unread_messages = (new Conversation($pdo))->countUnread($uid, (string) $current_role);
+    $cache_stale = empty($_SESSION['badge_cache_at']) || (time() - (int) $_SESSION['badge_cache_at']) > 15;
+    if ($cache_stale || strpos($current_path, '/notifications') === 0 || strpos($current_path, '/chat/') === 0) {
+        require_once __DIR__ . '/../models/Notification.php';
+        require_once __DIR__ . '/../models/Conversation.php';
+        $_SESSION['unread_notifications_cache'] = (new Notification($pdo))->countUnread($uid);
+        $_SESSION['unread_messages_cache']      = (new Conversation($pdo))->countUnread($uid, (string) $current_role);
+        $_SESSION['badge_cache_at'] = time();
+    }
+    $unread_notifications = (int) ($_SESSION['unread_notifications_cache'] ?? 0);
+    $unread_messages      = (int) ($_SESSION['unread_messages_cache'] ?? 0);
 
     if (empty($_SESSION['theme_pref'])) {
+        require_once __DIR__ . '/../models/User.php';
         $_SESSION['theme_pref'] = (new User($pdo))->getThemePref($uid);
     }
     $theme_pref = $_SESSION['theme_pref'];
@@ -169,12 +175,12 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
     <script src="/includes/push_notify.js" defer></script>
     <script src="/includes/notif_drawer.js" defer></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
-    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js" defer></script>
     <script src="/includes/tour.js" defer></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
     <?php if ($is_app_user): ?>
         <script>window.HIGOFFE_USER_ID = <?= (int) $_SESSION['user_id'] ?>;</script>
     <?php endif; ?>

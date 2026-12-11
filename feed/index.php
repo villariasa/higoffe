@@ -15,8 +15,10 @@ require_role(['customer', 'seller']);
 $pdo = (new Database())->connect();
 $viewer_id = (int) $_SESSION['user_id'];
 
-$lat = isset($_GET['lat']) && is_numeric($_GET['lat']) ? (float) $_GET['lat'] : null;
-$lng = isset($_GET['lng']) && is_numeric($_GET['lng']) ? (float) $_GET['lng'] : null;
+$raw_lat = $_GET['lat'] ?? $_COOKIE['higoffe_lat'] ?? null;
+$raw_lng = $_GET['lng'] ?? $_COOKIE['higoffe_lng'] ?? null;
+$lat = ($raw_lat !== null && is_numeric($raw_lat)) ? (float) $raw_lat : null;
+$lng = ($raw_lng !== null && is_numeric($raw_lng)) ? (float) $raw_lng : null;
 $tab = (string) ($_GET['tab'] ?? 'foryou');
 if (!in_array($tab, ['foryou', 'following', 'nearby', 'sips'], true)) {
     $tab = 'foryou';
