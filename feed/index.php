@@ -508,26 +508,7 @@ require_once __DIR__ . '/../includes/header.php';
         }
     });
 
-    // Auto-pause Sip videos when scrolled out of view
-    if ('IntersectionObserver' in window) {
-        const sipObs = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (!entry.isIntersecting && !entry.target.paused) {
-                    entry.target.pause();
-                }
-            });
-        }, { threshold: 0.25 });
-        const observeSips = () => {
-            container.querySelectorAll('.sip-video').forEach(v => {
-                if (v.dataset.observed !== '1') {
-                    v.dataset.observed = '1';
-                    sipObs.observe(v);
-                }
-            });
-        };
-        observeSips();
-        new MutationObserver(observeSips).observe(container, { childList: true });
-    }
+    // Sip video autoplay/pause is handled globally in includes/footer.php
 })();
 </script>
 

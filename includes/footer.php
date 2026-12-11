@@ -43,5 +43,97 @@
     document.addEventListener('turbo:load', higoffeRunShellTour);
     </script>
 <?php endif; ?>
+<script>
+// Global Sip video autoplay: plays the single .sip-video centered in the
+// main viewport area when scrolled into view, pauses all others.
+(function () {
+    if (window.__higoffeSipAutoplayInit) return;
+    window.__higoffeSipAutoplayInit = true;
+
+    let rafId = 0;
+
+    function bindVideo(v) {
+        if (v.dataset.sipBound === '1') return;
+        v.dataset.sipBound = '1';
+        v.addEventListener('pause', function () {
+            if (!v._autoPausing) v.dataset.userPaused = '1';
+        });
+        v.addEventListener('play', function () {
+            delete v.dataset.userPaused;
+        });
+    }
+
+    function autoPause(v) {
+        if (v.paused) return;
+        v._autoPausing = true;
+        v.pause();
+        v._autoPausing = false;
+    }
+
+    function syncSipPlayback() {
+        rafId = 0;
+        const videos = document.querySelectorAll('.sip-video');
+        if (!videos.length) return;
+
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        const vc = vh / 2;
+        let best = null;
+        let bestDist = Infinity;
+
+        videos.forEach(function (v) {
+            bindVideo(v);
+            if (!v.isConnected || v.offsetParent === null) {
+                autoPause(v);
+                return;
+            }
+            const rect = v.getBoundingClientRect();
+            const visH = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
+            const ratio = rect.height > 0 ? visH / rect.height : 0;
+
+            if (ratio < 0.35) {
+                autoPause(v);
+                delete v.dataset.userPaused;
+                return;
+            }
+
+            const center = (rect.top + rect.bottom) / 2;
+            const dist = Math.abs(center - vc);
+            const inCenterBand = (rect.top <= vc && rect.bottom >= vc) || ratio >= 0.55;
+            if (inCenterBand && dist < bestDist) {
+                bestDist = dist;
+                best = v;
+            }
+        });
+
+        videos.forEach(function (v) {
+            if (v === best) {
+                if (v.paused && v.dataset.userPaused !== '1') {
+                    const p = v.play();
+                    if (p && typeof p.catch === 'function') p.catch(function () {});
+                }
+            } else {
+                autoPause(v);
+            }
+        });
+    }
+
+    function scheduleSync() {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(syncSipPlayback);
+    }
+
+    window.addEventListener('scroll', scheduleSync, { passive: true });
+    window.addEventListener('resize', scheduleSync, { passive: true });
+    document.addEventListener('DOMContentLoaded', scheduleSync);
+    document.addEventListener('turbo:load', scheduleSync);
+
+    if ('MutationObserver' in window) {
+        new MutationObserver(scheduleSync).observe(document.documentElement, {
+            childList: true,
+            subtree: true
+        });
+    }
+})();
+</script>
 </body>
 </html>

@@ -93,9 +93,9 @@ if (!function_exists('higoffe_msg_preview')) {
                 <?php foreach ($list_conversations as $conv): ?>
                     <?php
                     $is_active_row = (int) $conv['conversation_id'] === (int) $active_conversation_id;
-                    $is_peer = ($conv['conversation_type'] ?? 'cafe') === 'peer';
-                    $type_key = $is_peer ? 'peer' : 'cafe';
-                    if ($is_peer) {
+                    $row_is_peer = ($conv['conversation_type'] ?? 'cafe') === 'peer';
+                    $type_key = $row_is_peer ? 'peer' : 'cafe';
+                    if ($row_is_peer) {
                         $row_name   = $conv['peer_name'] ?? 'Friend';
                         $row_avatar = $conv['peer_avatar_url'] ?? null;
                     } else {

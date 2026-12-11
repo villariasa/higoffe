@@ -168,10 +168,10 @@ require_once __DIR__ . '/../includes/header.php';
                 </form>
             <?php endif; ?>
 
-            <!-- Mobile button to slide up Order / Cash Register panel -->
-            <button type="button" id="open-mobile-order-sheet" aria-label="Order details"
+            <!-- Mobile button to slide up Order / Cash Register / Peer Profile panel -->
+            <button type="button" id="open-mobile-order-sheet" aria-label="<?= $is_peer ? 'Profile details' : 'Order details' ?>"
                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface2 hover:text-ink lg:hidden">
-                <?php icon('receipt', 'w-5 h-5'); ?>
+                <?php icon($is_peer ? 'user' : 'receipt', 'w-5 h-5'); ?>
             </button>
         </header>
 
@@ -198,7 +198,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php if (empty($messages)): ?>
                 <div id="chat-empty-state" class="flex h-full flex-col items-center justify-center py-10 text-center">
                     <p class="text-sm font-bold text-ink">No messages yet</p>
-                    <p class="mt-1 text-xs text-muted">Say hello or tap Menu to start an order.</p>
+                    <p class="mt-1 text-xs text-muted"><?= $is_peer ? 'Say hello to start chatting.' : 'Say hello or tap Menu to start an order.' ?></p>
                 </div>
             <?php endif; ?>
             <?php
@@ -305,7 +305,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div id="mobile-order-sheet" class="fixed inset-0 z-[75] hidden bg-black/50 backdrop-blur-sm lg:hidden">
     <div class="absolute inset-x-0 bottom-0 flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-line bg-surface text-ink shadow-2xl">
         <div class="flex items-center justify-between border-b border-line px-4 py-3">
-            <span class="text-sm font-extrabold"><?= ($role === 'seller' && !$is_peer) ? 'Cash Register' : 'Order & Café Info' ?></span>
+            <span class="text-sm font-extrabold"><?= ($role === 'seller' && !$is_peer) ? 'Cash Register' : ($is_peer ? 'Chat Info' : 'Order & Café Info') ?></span>
             <button type="button" id="close-mobile-order-sheet" class="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface2">&times;</button>
         </div>
         <div id="mobile-order-sheet-body" class="flex-1 overflow-y-auto">
