@@ -56,11 +56,13 @@ class Uploads {
         if ($parts !== false && isset($parts['host']) && $worker !== '') {
             $host = strtolower($parts['host']);
             $pub = strtolower(self::publicHost());
-            if (($pub !== '' && $host === $pub) || str_ends_with($host, '.r2.dev')) {
-                $path = ltrim((string) ($parts['path'] ?? ''), '/');
-                if ($path !== '') {
-                    return $worker . '/media/' . $path;
-                }
+            $workerHost = strtolower((string) (parse_url($worker, PHP_URL_HOST) ?? ''));
+            $path = ltrim((string) ($parts['path'] ?? ''), '/');
+            if ($path !== '' && (($pub !== '' && $host === $pub) || str_ends_with($host, '.r2.dev'))) {
+                return $worker . '/media/' . $path;
+            }
+            if ($path !== '' && $workerHost !== '' && $host === $workerHost && !str_starts_with($path, 'media/')) {
+                return $worker . '/media/' . $path;
             }
         }
         return $url;
