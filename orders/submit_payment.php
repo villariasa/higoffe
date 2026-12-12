@@ -7,7 +7,7 @@ require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/image_upload_field.php';
 require_role('customer');
 
-$order_id = (int) ($_GET['id'] ?? $_POST['order_id'] ?? 0);
+$order_id = trim((string) ($_GET['id'] ?? $_POST['order_id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);

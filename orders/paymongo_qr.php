@@ -7,7 +7,7 @@ require_role('customer');
 
 header('Content-Type: application/json');
 
-$order_id = (int) ($_POST['order_id'] ?? $_GET['id'] ?? 0);
+$order_id = trim((string) ($_POST['order_id'] ?? $_GET['id'] ?? ''));
 $pdo = (new Database())->connect();
 $orderModel = new Order($pdo);
 $order = $orderModel->getById($order_id);
