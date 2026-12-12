@@ -818,7 +818,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
 (function () {
-    const convId   = <?= $conversation_id ?>;
+    const convId   = <?= json_encode((string) $conversation_id) ?>;
     const csrf     = <?= json_encode($csrf) ?>;
     const endpoint = '/orders/create_order_card.php';
     const catalog  = <?= json_encode($catalog, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
@@ -1031,7 +1031,7 @@ require_once __DIR__ . '/../includes/header.php';
             }).join('');
             addonsList.querySelectorAll('.modal-addon-check').forEach(cb => {
                 cb.addEventListener('change', () => {
-                    const aid = parseInt(cb.value, 10);
+                    const aid = String(cb.value);
                     if (cb.checked) modalState.addonIds.add(aid);
                     else modalState.addonIds.delete(aid);
                     updateModalButton();
@@ -1349,7 +1349,7 @@ require_once __DIR__ . '/../includes/header.php';
 
     // ── Prefill product modal on load ─────────────────────────────────────
     <?php if ($prefill_product_id && isset($catalog[$prefill_product_id])): ?>
-    openProductModal(<?= $prefill_product_id ?>);
+    openProductModal(<?= json_encode((string) $prefill_product_id) ?>);
     <?php elseif ($prefill_product_id): ?>
     toast('The requested product is currently unavailable.', 'error');
     <?php endif; ?>
