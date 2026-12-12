@@ -81,7 +81,7 @@ $theme_pref = $_SESSION['theme_pref'] ?? 'system';
 if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
     $uid = (string) $_SESSION['user_id'];
     $cache_stale = empty($_SESSION['badge_cache_at']) || (time() - (int) $_SESSION['badge_cache_at']) > 15;
-    if ($cache_stale || strpos($current_path, '/notifications') === 0 || strpos($current_path, '/chat/') === 0) {
+    if ($cache_stale || strpos($current_path, '/notifications') === 0 || strpos($current_path, '/chat/conversation') === 0) {
         require_once __DIR__ . '/../models/Notification.php';
         require_once __DIR__ . '/../models/Conversation.php';
         $_SESSION['unread_notifications_cache'] = (new Notification($pdo))->countUnread($uid);
@@ -159,6 +159,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
         import * as Turbo from "https://cdn.jsdelivr.net/npm/@hotwired/turbo@8.0.12/dist/turbo.es2017-esm.min.js";
         Turbo.config.forms.mode = "off";
     </script>
+    <meta name="turbo-prefetch" content="true">
     <meta name="turbo-cache-control" content="no-preview">
     <script>
     NProgress.configure({ showSpinner: false, trickleSpeed: 120 });
@@ -175,15 +176,15 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
     <script src="/includes/post_carousel.js" defer></script>
     <script src="/includes/push_notify.js" defer></script>
     <script src="/includes/notif_drawer.js" defer></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js" defer></script>
     <script src="/includes/tour.js" defer></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
     <?php if ($is_app_user): ?>
-        <script>window.HIGOFFE_USER_ID = <?= (string) $_SESSION['user_id'] ?>;</script>
+        <script>window.HIGOFFE_USER_ID = <?= json_encode((string) $_SESSION['user_id']) ?>;</script>
     <?php endif; ?>
     <style>
         :root {

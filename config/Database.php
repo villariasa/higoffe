@@ -37,17 +37,13 @@ class Database {
 
         try {
             $dsn = "pgsql:host=" . $host . ";port=" . $port . ";dbname=" . $name;
-            $pdo = new PDO($dsn, $user, $password);
-            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-            $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-            // Supabase's Transaction Pooler (PgBouncer) hands out a
-            // different backend connection per transaction, so a
-            // server-side PREPARE from one request can vanish before the
-            // next statement runs on it — "prepared statement ... does
-            // not exist" (SQLSTATE 26000). Emulated prepares build the
-            // query client-side instead of using real PREPARE, which
-            // sidesteps that entirely and is required when pooling.
-            $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+            $pdo = new PDO($dsn, $user, $password, [
+                PDO::ATTR_PERSISTENT         => true,
+                PDO::ATTR_TIMEOUT            => 10,
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => true,
+            ]);
             // Pin the session to a known timezone so every TIMESTAMPTZ the
             // app reads back is unambiguously UTC — strtotime() then
             // converts it correctly to Asia/Manila for display above.
