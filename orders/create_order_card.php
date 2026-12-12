@@ -21,7 +21,7 @@ if (empty($_SESSION['csrf_token'])) {
 $csrf = $_SESSION['csrf_token'];
 
 // ── Conversation auth ─────────────────────────────────────────────────────
-$conversation_id = (int) ($_GET['conversation_id'] ?? $_POST['conversation_id'] ?? 0);
+$conversation_id = trim((string) ($_GET['conversation_id'] ?? $_POST['conversation_id'] ?? ''));
 
 $pdo = (new Database())->connect();
 $conversationModel = new Conversation($pdo);
@@ -40,14 +40,14 @@ $user_id = (string) $_SESSION['user_id'];
 $cafe_id = (string) $cafe['cafe_id'];
 
 // ── DB draft helpers ──────────────────────────────────────────────────────
-function getDraft(PDO $pdo, int $conv_id, int $uid): array {
+function getDraft(PDO $pdo, string $conv_id, string $uid): array {
     $st = $pdo->prepare('SELECT items FROM order_drafts WHERE conversation_id = :c AND customer_user_id = :u');
     $st->execute([':c' => $conv_id, ':u' => $uid]);
     $row = $st->fetch();
     return $row ? (json_decode($row['items'], true) ?: []) : [];
 }
 
-function saveDraft(PDO $pdo, int $conv_id, int $uid, array $items): void {
+function saveDraft(PDO $pdo, string $conv_id, string $uid, array $items): void {
     $draft_id = IdGenerator::transactional($pdo, 'order_drafts', 'draft_id', 'DRF');
     $st = $pdo->prepare(
         'INSERT INTO order_drafts (draft_id, conversation_id, customer_user_id, items, updated_at)
@@ -58,7 +58,7 @@ function saveDraft(PDO $pdo, int $conv_id, int $uid, array $items): void {
     $st->execute([':d' => $draft_id, ':c' => $conv_id, ':u' => $uid, ':i' => json_encode(array_values($items))]);
 }
 
-function clearDraft(PDO $pdo, int $conv_id, int $uid): void {
+function clearDraft(PDO $pdo, string $conv_id, string $uid): void {
     $st = $pdo->prepare('DELETE FROM order_drafts WHERE conversation_id = :c AND customer_user_id = :u');
     $st->execute([':c' => $conv_id, ':u' => $uid]);
 }
@@ -84,9 +84,9 @@ function buildValidatedCartLine(
     Product $productModel,
     ProductSize $sizeModel,
     ProductAddon $addonModel,
-    int $cafe_id,
-    int $product_id,
-    ?int $size_id,
+    string $cafe_id,
+    string $product_id,
+    ?string $size_id,
     array $addon_ids,
     int $quantity
 ): array {
@@ -104,8 +104,8 @@ function buildValidatedCartLine(
     $size_label = null;
 
     if (!empty($available_sizes)) {
-        if ($size_id === null || $size_id === 0) {
-            $size_id = (int) $available_sizes[0]['size_id'];
+        if ($size_id === null || $size_id === '') {
+            $size_id = (string) $available_sizes[0]['size_id'];
         }
         $matched_size = null;
         foreach ($available_sizes as $s) {
@@ -123,7 +123,7 @@ function buildValidatedCartLine(
         $size_id = null;
     }
 
-    $clean_addon_ids = array_values(array_unique(array_filter(array_map('intval', $addon_ids), fn($id) => $id > 0)));
+    $clean_addon_ids = array_values(array_unique(array_filter(array_map('trim', array_map('strval', $addon_ids)), fn($id) => $id !== '')));
     sort($clean_addon_ids);
 
     $addon_lines = [];
@@ -140,7 +140,7 @@ function buildValidatedCartLine(
         ];
     }
 
-    $line_key = $product_id . ':' . ($size_id ?? 0) . ':' . implode(',', $clean_addon_ids);
+    $line_key = $product_id . ':' . ($size_id ?? '') . ':' . implode(',', $clean_addon_ids);
 
     return [
         'ok'   => true,
@@ -163,9 +163,9 @@ function lineKeyForItem(array $item): string {
     if (!empty($item['line_key'])) {
         return (string) $item['line_key'];
     }
-    $aids = array_map(fn($a) => (int) ($a['addon_id'] ?? 0), $item['addons'] ?? []);
+    $aids = array_map(fn($a) => (string) ($a['addon_id'] ?? ''), $item['addons'] ?? []);
     sort($aids);
-    return (string) $item['product_id'] . ':' . (int) ($item['size_id'] ?? 0) . ':' . implode(',', $aids);
+    return (string) $item['product_id'] . ':' . (string) ($item['size_id'] ?? '') . ':' . implode(',', $aids);
 }
 
 function mergeCartLine(array $cart, array $new_item, ?int $edit_index = null): array {
@@ -309,14 +309,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $validated_items = [];
                 $subtotal = 0.0;
                 foreach ($cart as $item) {
-                    $aids = array_map(fn($a) => (int) ($a['addon_id'] ?? 0), $item['addons'] ?? []);
+                    $aids = array_map(fn($a) => (string) ($a['addon_id'] ?? ''), $item['addons'] ?? []);
                     $check = buildValidatedCartLine(
                         $productModel,
                         $sizeModel,
                         $addonModel,
                         $cafe_id,
-                        (int) ($item['product_id'] ?? 0),
-                        isset($item['size_id']) && $item['size_id'] !== null ? (string) $item['size_id'] : null,
+                        (string) ($item['product_id'] ?? ''),
+                        isset($item['size_id']) && $item['size_id'] !== null && $item['size_id'] !== '' ? (string) $item['size_id'] : null,
                         $aids,
                         (int) ($item['quantity'] ?? 1)
                     );

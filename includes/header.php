@@ -305,16 +305,30 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 <?php else: ?>
 
 <?php if ($is_app_user): ?>
-    <!-- Desktop Left Sidebar (minimal social layout, collapsible) -->
-    <aside id="desktop-sidebar" class="sticky top-0 hidden h-screen w-[248px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-3.5 py-5 transition-all duration-300 ease-out lg:flex">
-        <div class="flex items-center justify-between px-2">
-            <a href="/index.php" class="flex items-center">
+    <!-- Desktop Left Sidebar (minimal social layout, collapsible to icon rail) -->
+    <style>
+        #desktop-sidebar[data-collapsed="1"] .sb-label { display: none; }
+        #desktop-sidebar[data-collapsed="1"] .sb-logo { display: none; }
+        #desktop-sidebar[data-collapsed="1"] .sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
+        #desktop-sidebar[data-collapsed="1"] .sb-nav-link { justify-content: center; padding-left: 0; padding-right: 0; position: relative; }
+        #desktop-sidebar[data-collapsed="1"] .sb-badge { position: absolute; top: 4px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 9px; }
+        #desktop-sidebar[data-collapsed="1"] .sb-post-btn { padding-left: 0; padding-right: 0; }
+        #desktop-sidebar[data-collapsed="1"] .sb-loc-btn { justify-content: center; padding-left: 0; padding-right: 0; }
+        #desktop-sidebar[data-collapsed="1"] .sb-theme-full { display: none; }
+        #desktop-sidebar[data-collapsed="0"] .sb-theme-compact { display: none; }
+        #desktop-sidebar[data-collapsed="1"] .sb-user-card { flex-direction: column; gap: 6px; padding: 6px 4px; }
+        #desktop-sidebar[data-collapsed="1"] .sb-user-meta { display: none; }
+        #desktop-sidebar[data-collapsed="1"] #sidebar-hide-btn svg { transform: rotate(180deg); }
+    </style>
+    <aside id="desktop-sidebar" data-collapsed="0" class="sticky top-0 hidden h-screen w-[248px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-3.5 py-5 transition-all duration-300 ease-out lg:flex">
+        <div class="sb-header flex items-center justify-between px-2">
+            <a href="/index.php" class="sb-logo flex items-center">
                 <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-7 w-auto dark:hidden">
                 <img src="/assets/images/logo-nav-light.png" alt="Higoffe" class="hidden h-7 w-auto dark:block">
             </a>
-            <button type="button" id="sidebar-hide-btn" title="Hide sidebar" aria-label="Hide sidebar"
+            <button type="button" id="sidebar-hide-btn" title="Collapse sidebar" aria-label="Toggle sidebar"
                     class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-surface2 hover:text-ink">
-                <?php icon('chevron-left', 'w-4 h-4'); ?>
+                <?php icon('chevron-left', 'w-4 h-4 transition-transform duration-200'); ?>
             </button>
         </div>
 
@@ -327,34 +341,35 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                     if (($item['badge'] ?? '') === 'messages') $badge_count = $unread_messages;
                 ?>
                 <a href="<?= $item['href'] ?>"
+                   title="<?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>"
                    data-tour="<?= ($item['tour'] ?? '') === 'notif' ? 'notif-bell' : 'nav-' . $item['tour'] ?>"
-                   class="flex items-center justify-between rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors <?= $is_nav_active ? 'bg-accent/15 text-accent font-bold' : 'text-muted hover:bg-surface2 hover:text-ink' ?>">
+                   class="sb-nav-link flex items-center justify-between rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors <?= $is_nav_active ? 'bg-accent/15 text-accent font-bold' : 'text-muted hover:bg-surface2 hover:text-ink' ?>">
                     <span class="flex items-center gap-3">
-                        <?php icon($item['icon'], 'w-5 h-5'); ?>
-                        <span><?= $item['label'] ?></span>
+                        <?php icon($item['icon'], 'w-5 h-5 shrink-0'); ?>
+                        <span class="sb-label"><?= $item['label'] ?></span>
                     </span>
                     <?php if ($badge_count > 0): ?>
-                        <span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-white"><?= $badge_count > 99 ? '99+' : $badge_count ?></span>
+                        <span class="sb-badge flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-white"><?= $badge_count > 99 ? '99+' : $badge_count ?></span>
                     <?php endif; ?>
                 </a>
             <?php endforeach; ?>
 
-            <a href="/feed/create_post.php" data-tour="nav-post"
-               class="mt-3 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95">
-                <?php icon('plus', 'w-4 h-4'); ?>
-                <span>Create Post</span>
+            <a href="/feed/create_post.php" data-tour="nav-post" title="Create Post"
+               class="sb-post-btn mt-3 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95">
+                <?php icon('plus', 'w-4 h-4 shrink-0'); ?>
+                <span class="sb-label">Create Post</span>
             </a>
         </nav>
 
         <div class="mt-auto space-y-2.5 border-t border-line pt-3">
             <!-- Location chip -->
-            <button type="button" class="location-chip flex w-full items-center gap-2 rounded-xl border border-line bg-cream px-3 py-2 text-xs font-semibold text-muted transition-colors hover:border-accent hover:text-ink" title="Click to use current location">
+            <button type="button" class="location-chip sb-loc-btn flex w-full items-center gap-2 rounded-xl border border-line bg-cream px-3 py-2 text-xs font-semibold text-muted transition-colors hover:border-accent hover:text-ink" title="Click to use current location">
                 <?php icon('map-pin-solid', 'w-3.5 h-3.5 shrink-0 text-accent'); ?>
-                <span class="location-chip-label truncate">Set location</span>
+                <span class="location-chip-label sb-label truncate">Set location</span>
             </button>
 
             <!-- Segmented Theme Switcher: System / Light / Dark -->
-            <div class="flex items-center justify-between rounded-xl border border-line bg-cream p-1 text-[11px] font-bold" role="group" aria-label="Theme">
+            <div class="sb-theme-full flex items-center justify-between rounded-xl border border-line bg-cream p-1 text-[11px] font-bold" role="group" aria-label="Theme">
                 <button type="button" data-theme-set="system" class="flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 transition-colors text-muted hover:text-ink" title="Match system theme">
                     <?php icon('computer-desktop', 'w-3.5 h-3.5'); ?>
                     <span>Auto</span>
@@ -368,10 +383,15 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                     <span>Dark</span>
                 </button>
             </div>
+            <button type="button" id="sb-theme-cycle-btn" title="Switch theme"
+                    class="sb-theme-compact flex w-full items-center justify-center rounded-xl border border-line bg-cream py-2 text-muted transition-colors hover:border-accent hover:text-ink">
+                <?php icon('sun', 'w-4 h-4 dark:hidden'); ?>
+                <?php icon('moon', 'hidden w-4 h-4 dark:block'); ?>
+            </button>
 
             <!-- User mini -->
-            <div class="flex items-center gap-2.5 rounded-xl border border-line bg-cream py-1.5 pl-2 pr-2">
-                <a href="/profile/view.php" class="shrink-0">
+            <div class="sb-user-card flex items-center gap-2.5 rounded-xl border border-line bg-cream py-1.5 pl-2 pr-2">
+                <a href="/profile/view.php" class="shrink-0" title="<?= htmlspecialchars((string) ($_SESSION['full_name'] ?? 'Profile'), ENT_QUOTES, 'UTF-8') ?>">
                     <?php if (!empty($_SESSION['avatar_url'])): ?>
                         <img src="<?= htmlspecialchars($_SESSION['avatar_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-8 w-8 rounded-full object-cover">
                     <?php else: ?>
@@ -380,7 +400,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                         </span>
                     <?php endif; ?>
                 </a>
-                <a href="/profile/view.php" class="min-w-0 flex-1 leading-tight">
+                <a href="/profile/view.php" class="sb-user-meta min-w-0 flex-1 leading-tight">
                     <p class="truncate text-[12px] font-bold text-ink"><?= htmlspecialchars((string) ($_SESSION['full_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
                     <p class="text-[10px] capitalize text-muted"><?= htmlspecialchars((string) $current_role, ENT_QUOTES, 'UTF-8') ?></p>
                 </a>
@@ -414,35 +434,29 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
         function applySidebarState() {
             var shell = document.getElementById('app-shell-grid');
             var aside = document.getElementById('desktop-sidebar');
-            var showBtn = document.getElementById('sidebar-show-btn');
-            if (!shell || !aside || !showBtn) return;
-            var hidden = false;
-            try { hidden = localStorage.getItem(key) === '1'; } catch (e) {}
+            if (!shell || !aside) return;
+            var collapsed = false;
+            try { collapsed = localStorage.getItem(key) === '1'; } catch (e) {}
 
-            aside.classList.toggle('lg:w-0', hidden);
-            aside.classList.toggle('lg:px-0', hidden);
-            aside.classList.toggle('lg:opacity-0', hidden);
-            aside.classList.toggle('lg:border-r-0', hidden);
-            aside.classList.toggle('lg:pointer-events-none', hidden);
-            aside.classList.toggle('w-[248px]', !hidden);
+            aside.dataset.collapsed = collapsed ? '1' : '0';
+            aside.classList.toggle('lg:w-[72px]', collapsed);
+            aside.classList.toggle('lg:px-2', collapsed);
+            aside.classList.toggle('w-[248px]', !collapsed);
+            aside.classList.toggle('px-3.5', !collapsed);
 
-            shell.classList.toggle('lg:grid-cols-[248px_minmax(0,1fr)]', !hidden);
-            shell.classList.toggle('lg:grid-cols-[0px_minmax(0,1fr)]', hidden);
-
-            showBtn.classList.toggle('opacity-100', hidden);
-            showBtn.classList.toggle('scale-100', hidden);
-            showBtn.classList.toggle('pointer-events-auto', hidden);
-            showBtn.classList.toggle('opacity-0', !hidden);
-            showBtn.classList.toggle('scale-90', !hidden);
-            showBtn.classList.toggle('pointer-events-none', !hidden);
+            shell.classList.toggle('lg:grid-cols-[248px_minmax(0,1fr)]', !collapsed);
+            shell.classList.toggle('lg:grid-cols-[72px_minmax(0,1fr)]', collapsed);
         }
         document.addEventListener('click', function (e) {
             if (e.target.closest('#sidebar-hide-btn')) {
-                try { localStorage.setItem(key, '1'); } catch (err) {}
+                var next = false;
+                try { next = localStorage.getItem(key) !== '1'; localStorage.setItem(key, next ? '1' : '0'); } catch (err) {}
                 applySidebarState();
-            } else if (e.target.closest('#sidebar-show-btn')) {
-                try { localStorage.setItem(key, '0'); } catch (err) {}
-                applySidebarState();
+            } else if (e.target.closest('#sb-theme-cycle-btn')) {
+                var isDark = document.documentElement.classList.contains('dark');
+                var target = isDark ? 'light' : 'dark';
+                var btn = document.querySelector('[data-theme-set="' + target + '"]');
+                if (btn) btn.click();
             }
         });
         applySidebarState();
