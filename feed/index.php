@@ -552,9 +552,10 @@ require_once __DIR__ . '/../includes/header.php';
 })();
 </script>
 
-<!-- In-Feed Create Moment / Sip Modal -->
-<div id="create-post-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-    <div class="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-line bg-cream text-ink shadow-2xl">
+<!-- In-Feed Create Moment / Sip Modal (bottom-sheet slider on mobile, centered modal on desktop) -->
+<div id="create-post-modal" class="fixed inset-0 z-[80] hidden items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+    <div id="create-post-sheet" class="flex max-h-[92dvh] w-full max-w-lg translate-y-6 flex-col overflow-hidden rounded-t-3xl border border-line bg-cream text-ink opacity-0 shadow-2xl transition-all duration-200 ease-out sm:max-h-[90dvh] sm:translate-y-0 sm:scale-95 sm:rounded-3xl">
+        <div class="mx-auto mt-2 h-1 w-10 rounded-full bg-line sm:hidden"></div>
         <div class="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
             <h2 class="text-sm font-extrabold text-ink">Share to Higoffe</h2>
             <button type="button" id="close-composer-modal-btn" class="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface2">&times;</button>
@@ -569,23 +570,40 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
 (function () {
     const modal = document.getElementById('create-post-modal');
-    if (!modal) return;
+    const sheet = document.getElementById('create-post-sheet');
+    if (!modal || !sheet) return;
 
     function openComposer(type) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        requestAnimationFrame(() => {
+            sheet.classList.remove('translate-y-6', 'opacity-0', 'sm:scale-95');
+            sheet.classList.add('translate-y-0', 'opacity-100', 'sm:scale-100');
+        });
         const btn = modal.querySelector('.composer-type-btn[data-type="' + (type === 'sip' ? 'sip' : 'moment') + '"]');
         if (btn) btn.click();
     }
     function closeComposer() {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+        sheet.classList.add('translate-y-6', 'opacity-0', 'sm:scale-95');
+        sheet.classList.remove('translate-y-0', 'opacity-100', 'sm:scale-100');
+        setTimeout(() => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }, 180);
     }
 
+    window.higoffeOpenComposer = openComposer;
     document.getElementById('open-composer-modal-btn')?.addEventListener('click', () => openComposer('moment'));
     document.getElementById('open-sip-modal-btn')?.addEventListener('click', () => openComposer('sip'));
     document.getElementById('close-composer-modal-btn')?.addEventListener('click', closeComposer);
     modal.addEventListener('click', e => { if (e.target === modal) closeComposer(); });
+
+    if (new URLSearchParams(window.location.search).get('compose') === '1') {
+        openComposer('moment');
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, '', window.location.pathname);
+        }
+    }
 
     const form = modal.querySelector('.higoffe-composer-form');
     if (form) {

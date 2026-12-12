@@ -42,22 +42,18 @@ $is_app_user = $current_role === 'customer' || $current_role === 'seller';
 // Desktop left-sidebar navigation (role-aware, kept clean & minimal)
 if ($current_role === 'customer') {
     $desktop_nav = [
-        ['label' => 'Home',          'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'home',             'tour' => 'home'],
-        ['label' => 'Explore',       'href' => '/cafes/discover.php',          'match' => '/cafes/',               'icon' => 'magnifying-glass', 'tour' => 'explore'],
-        ['label' => 'Messages',      'href' => '/chat/inbox.php',              'match' => '/chat/',                'icon' => 'chat-bubble',      'tour' => 'inbox', 'badge' => 'messages'],
-        ['label' => 'Notifications', 'href' => '/notifications.php',           'match' => '/notifications.php',    'icon' => 'heart',            'tour' => 'notif', 'badge' => 'notifications'],
-        ['label' => 'Orders',        'href' => '/orders/customer_history.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
-        ['label' => 'Profile',       'href' => '/profile/view.php',            'match' => '/profile/',             'icon' => 'user-circle',      'tour' => 'profile'],
+        ['label' => 'Home',     'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'home',             'tour' => 'home'],
+        ['label' => 'Explore',  'href' => '/cafes/discover.php',          'match' => '/cafes/',               'icon' => 'magnifying-glass', 'tour' => 'explore'],
+        ['label' => 'Messages', 'href' => '/chat/inbox.php',              'match' => '/chat/',                'icon' => 'chat-bubble',      'tour' => 'inbox', 'badge' => 'messages'],
+        ['label' => 'Orders',   'href' => '/orders/customer_history.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
     ];
 } elseif ($current_role === 'seller') {
     $desktop_nav = [
-        ['label' => 'Home',          'href' => '/queue/index.php',             'match' => '/queue/',        'icon' => 'home',       'tour' => 'home'],
-        ['label' => 'Feed',          'href' => '/feed/index.php',              'match' => '/feed/index.php','icon' => 'storefront', 'tour' => 'feed'],
-        ['label' => 'Messages',      'href' => '/queue/index.php',             'match' => '/chat/',         'icon' => 'chat-bubble','tour' => 'inbox', 'badge' => 'messages'],
-        ['label' => 'Notifications', 'href' => '/notifications.php',           'match' => '/notifications.php','icon' => 'heart',   'tour' => 'notif', 'badge' => 'notifications'],
-        ['label' => 'Menu',          'href' => '/menu/index.php',              'match' => '/menu/',         'icon' => 'queue-list', 'tour' => 'menu'],
-        ['label' => 'Orders',        'href' => '/orders/seller_dashboard.php', 'match' => '/orders/',       'icon' => 'receipt',    'tour' => 'orders'],
-        ['label' => 'Profile',       'href' => '/profile/view.php',            'match' => '/profile/',      'icon' => 'user-circle','tour' => 'profile'],
+        ['label' => 'Home',     'href' => '/queue/index.php',             'match' => '/queue/',        'icon' => 'home',       'tour' => 'home'],
+        ['label' => 'Feed',     'href' => '/feed/index.php',              'match' => '/feed/index.php','icon' => 'storefront', 'tour' => 'feed'],
+        ['label' => 'Messages', 'href' => '/queue/index.php',             'match' => '/chat/',         'icon' => 'chat-bubble','tour' => 'inbox', 'badge' => 'messages'],
+        ['label' => 'Menu',     'href' => '/menu/index.php',              'match' => '/menu/',         'icon' => 'queue-list', 'tour' => 'menu'],
+        ['label' => 'Orders',   'href' => '/orders/seller_dashboard.php', 'match' => '/orders/',       'icon' => 'receipt',    'tour' => 'orders'],
     ];
 } else {
     $desktop_nav = [];
@@ -312,45 +308,25 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
     <!-- Desktop Left Sidebar (icon rail by default, expands smoothly on hover) -->
     <style>
         #desktop-sidebar .sb-label { display: none; }
-        #desktop-sidebar .sb-logo-full { display: none; }
-        #desktop-sidebar .sb-logo-mark { display: flex; }
-        #desktop-sidebar .sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
         #desktop-sidebar .sb-nav-link { justify-content: center; padding-left: 0; padding-right: 0; position: relative; }
         #desktop-sidebar .sb-badge { position: absolute; top: 4px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10px; }
-        #desktop-sidebar .sb-post-btn { padding-left: 0; padding-right: 0; }
         #desktop-sidebar .sb-loc-btn { justify-content: center; padding-left: 0; padding-right: 0; }
         #desktop-sidebar .sb-theme-full { display: none; }
         #desktop-sidebar .sb-theme-compact { display: flex; }
-        #desktop-sidebar .sb-user-card { flex-direction: column; gap: 6px; padding: 6px 4px; }
-        #desktop-sidebar .sb-user-meta { display: none; }
+        #desktop-sidebar .sb-logout-btn { justify-content: center; padding-left: 0; padding-right: 0; }
 
         #desktop-sidebar:hover { width: 248px; padding-left: 14px; padding-right: 14px; box-shadow: 0 20px 45px rgba(0,0,0,0.16); }
         #desktop-sidebar:hover .sb-label { display: inline; }
-        #desktop-sidebar:hover .sb-logo-full { display: flex; }
-        #desktop-sidebar:hover .sb-logo-mark { display: none; }
-        #desktop-sidebar:hover .sb-header { justify-content: flex-start; padding-left: 8px; padding-right: 8px; }
         #desktop-sidebar:hover .sb-nav-link { justify-content: space-between; padding-left: 12px; padding-right: 12px; }
         #desktop-sidebar:hover .sb-badge { position: static; }
-        #desktop-sidebar:hover .sb-post-btn { padding-left: 16px; padding-right: 16px; }
         #desktop-sidebar:hover .sb-loc-btn { justify-content: flex-start; padding-left: 12px; padding-right: 12px; }
         #desktop-sidebar:hover .sb-theme-full { display: flex; }
         #desktop-sidebar:hover .sb-theme-compact { display: none; }
-        #desktop-sidebar:hover .sb-user-card { flex-direction: row; gap: 10px; padding: 6px 8px; }
-        #desktop-sidebar:hover .sb-user-meta { display: block; }
+        #desktop-sidebar:hover .sb-logout-btn { justify-content: flex-start; padding-left: 12px; padding-right: 12px; }
     </style>
     <div class="hidden lg:block" aria-hidden="true"></div>
-    <aside id="desktop-sidebar" class="fixed left-0 top-0 z-40 hidden h-screen w-[72px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-2 py-5 transition-all duration-200 ease-out lg:flex">
-        <div class="sb-header flex items-center px-2">
-            <a href="/index.php" class="sb-logo-full items-center">
-                <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-7 w-auto dark:hidden">
-                <img src="/assets/images/logo-nav-light.png" alt="Higoffe" class="hidden h-7 w-auto dark:block">
-            </a>
-            <a href="/index.php" class="sb-logo-mark h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent" title="Higoffe">
-                <?php icon('storefront', 'w-5 h-5'); ?>
-            </a>
-        </div>
-
-        <nav class="mt-6 flex flex-1 flex-col gap-1">
+    <aside id="desktop-sidebar" class="fixed left-0 <?= empty($no_shell) ? 'top-14 h-[calc(100vh-3.5rem)]' : 'top-0 h-screen' ?> z-40 hidden w-[72px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-2 py-4 transition-all duration-200 ease-out lg:flex">
+        <nav class="flex flex-1 flex-col gap-1">
             <?php foreach ($desktop_nav as $item): ?>
                 <?php
                     $is_nav_active = strpos($current_path, $item['match']) === 0;
@@ -385,15 +361,9 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                     <?php endif; ?>
                 </a>
             <?php endforeach; ?>
-
-            <a href="/feed/create_post.php" data-tour="nav-post" title="Create Post"
-               class="sb-post-btn mt-3 flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:opacity-95">
-                <?php icon('plus', 'w-4 h-4 shrink-0'); ?>
-                <span class="sb-label">Create Post</span>
-            </a>
         </nav>
 
-        <div class="mt-auto space-y-2.5 border-t border-line pt-3">
+        <div class="mt-auto space-y-2 border-t border-line pt-3">
             <!-- Location chip -->
             <button type="button" class="location-chip sb-loc-btn flex w-full items-center gap-2 rounded-xl border border-line bg-cream px-3 py-2 text-xs font-semibold text-muted transition-colors hover:border-accent hover:text-ink" title="Click to use current location">
                 <?php icon('map-pin-solid', 'w-3.5 h-3.5 shrink-0 text-accent'); ?>
@@ -421,25 +391,11 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                 <?php icon('moon', 'hidden w-4 h-4 dark:block'); ?>
             </button>
 
-            <!-- User mini -->
-            <div class="sb-user-card flex items-center gap-2.5 rounded-xl border border-line bg-cream py-1.5 pl-2 pr-2">
-                <a href="/profile/view.php" class="shrink-0" title="<?= htmlspecialchars((string) ($_SESSION['full_name'] ?? 'Profile'), ENT_QUOTES, 'UTF-8') ?>">
-                    <?php if (!empty($_SESSION['avatar_url'])): ?>
-                        <img src="<?= htmlspecialchars($_SESSION['avatar_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-8 w-8 rounded-full object-cover">
-                    <?php else: ?>
-                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-accent/15 text-sm font-bold text-accent">
-                            <?= htmlspecialchars(mb_strtoupper(mb_substr((string) ($_SESSION['full_name'] ?? '?'), 0, 1)), ENT_QUOTES, 'UTF-8') ?>
-                        </span>
-                    <?php endif; ?>
-                </a>
-                <a href="/profile/view.php" class="sb-user-meta min-w-0 flex-1 leading-tight">
-                    <p class="truncate text-[12px] font-bold text-ink"><?= htmlspecialchars((string) ($_SESSION['full_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
-                    <p class="text-[10px] capitalize text-muted"><?= htmlspecialchars((string) $current_role, ENT_QUOTES, 'UTF-8') ?></p>
-                </a>
-                <a href="/auth/logout.php" aria-label="Log out" title="Log out" class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface2 hover:text-ink">
-                    <?php icon('logout', 'w-4 h-4'); ?>
-                </a>
-            </div>
+            <a href="/auth/logout.php" aria-label="Log out" title="Log out"
+               class="sb-logout-btn flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-muted transition-colors hover:bg-surface2 hover:text-ink">
+                <?php icon('logout', 'w-4 h-4 shrink-0'); ?>
+                <span class="sb-label">Log out</span>
+            </a>
         </div>
     </aside>
 
@@ -453,6 +409,12 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                 var target = isDark ? 'light' : 'dark';
                 var btn = document.querySelector('[data-theme-set="' + target + '"]');
                 if (btn) btn.click();
+            } else {
+                var compBtn = e.target.closest('[data-open-composer="1"]');
+                if (compBtn && typeof window.higoffeOpenComposer === 'function') {
+                    e.preventDefault();
+                    window.higoffeOpenComposer('moment');
+                }
             }
         });
     })();
@@ -462,7 +424,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 <div class="min-w-0 <?= ($is_app_user && empty($hide_bottom_nav)) ? 'lg:pb-10' : '' ?>">
     <?php if ($is_app_user && empty($no_shell)): ?>
         <!-- Desktop Top Navigation Header: Brand | Global Search | Create / Notifications / Profile -->
-        <header class="sticky top-0 z-30 hidden h-14 items-center justify-between gap-6 border-b border-line bg-surface/95 px-6 backdrop-blur lg:flex">
+        <header class="fixed inset-x-0 top-0 z-50 hidden h-14 items-center justify-between gap-6 border-b border-line bg-surface/95 px-5 backdrop-blur lg:flex">
             <a href="/index.php" class="flex shrink-0 items-center gap-2">
                 <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-6 w-auto dark:hidden">
                 <img src="/assets/images/logo-nav-light.png" alt="Higoffe" class="hidden h-6 w-auto dark:block">
@@ -480,7 +442,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
             </form>
 
             <div class="flex shrink-0 items-center gap-2">
-                <a href="/feed/create_post.php" title="Create post" aria-label="Create post"
+                <a href="/feed/index.php?compose=1" data-open-composer="1" data-tour="nav-post" title="Create post" aria-label="Create post"
                    class="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface2 text-ink transition hover:border-accent hover:text-accent">
                     <?php icon('plus', 'w-4 h-4'); ?>
                 </a>
@@ -506,6 +468,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                 </a>
             </div>
         </header>
+        <div class="hidden h-14 lg:block" aria-hidden="true"></div>
     <?php endif; ?>
 <?php if (!$no_shell): ?>
     <?php if ($page_title !== null): ?>

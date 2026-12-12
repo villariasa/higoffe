@@ -33,7 +33,7 @@ if ($nav_role === 'customer') {
         <?php foreach ($tabs as $tab): ?>
             <?php $is_tab_active = strpos($path, $tab['match']) === 0; ?>
             <?php if ($tab['icon'] === 'plus'): ?>
-                <a href="<?= $tab['href'] ?>" data-tour="nav-<?= $tab['tour'] ?>" class="flex flex-col items-center justify-center py-1.5" aria-label="Create post">
+                <a href="/feed/index.php?compose=1" data-open-composer="1" data-tour="nav-<?= $tab['tour'] ?>" class="flex flex-col items-center justify-center py-1.5" aria-label="Create post">
                     <span class="-mt-4 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-white shadow-md">
                         <?php icon('plus', 'w-6 h-6'); ?>
                     </span>
