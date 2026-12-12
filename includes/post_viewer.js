@@ -523,20 +523,20 @@
                 `</div>`;
         } else {
             const productCardHtml = p.productUrl ? `
-                <a href="${esc(p.productUrl)}" class="mt-4 flex w-full max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 text-left backdrop-blur-md transition hover:bg-white/20">
-                    <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                <a href="${esc(p.productUrl)}" class="mt-5 block w-full max-w-sm overflow-hidden rounded-3xl border border-white/15 bg-white/10 text-left shadow-2xl backdrop-blur-md transition hover:border-white/30 hover:bg-white/15 sm:max-w-md">
+                    <div class="h-56 w-full overflow-hidden bg-white/10 sm:h-64">
                         ${p.productImg
                             ? `<img src="${esc(p.productImg)}" alt="" class="h-full w-full object-cover">`
-                            : `<div class="flex h-full w-full items-center justify-center text-white/60"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg></div>`
+                            : `<div class="flex h-full w-full items-center justify-center text-white/50"><svg class="h-14 w-14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg></div>`
                         }
                     </div>
-                    <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-bold text-white">${esc(p.productName)}</p>
-                        ${p.productPrice ? `<p class="text-xs font-semibold text-amber-300">${esc(p.productPrice)}</p>` : ''}
+                    <div class="p-5">
+                        <p class="truncate text-lg font-extrabold text-white sm:text-xl">${esc(p.productName)}</p>
+                        ${p.productPrice ? `<p class="mt-1 text-base font-extrabold text-amber-300">${esc(p.productPrice)}</p>` : ''}
+                        <span class="mt-4 flex w-full items-center justify-center rounded-2xl bg-accent py-3 text-sm font-extrabold text-white shadow-lg">Order &rarr;</span>
                     </div>
-                    <span class="shrink-0 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white">Order &rarr;</span>
                 </a>` : '';
-            mediaHtml = `<div class="flex max-w-md flex-col items-center px-6 text-center"><p class="text-base font-medium leading-relaxed text-white/90">${esc(p.caption || 'Higoffe post')}</p>${productCardHtml}</div>`;
+            mediaHtml = `<div class="flex w-full max-w-lg flex-col items-center px-6 text-center"><p class="text-xl font-bold leading-snug text-white sm:text-2xl">${esc(p.caption || 'Higoffe post')}</p>${productCardHtml}</div>`;
         }
 
         const avatarHtml = p.avatarSrc
