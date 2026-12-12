@@ -42,19 +42,22 @@ $is_app_user = $current_role === 'customer' || $current_role === 'seller';
 // Desktop left-sidebar navigation (role-aware, kept clean & minimal)
 if ($current_role === 'customer') {
     $desktop_nav = [
-        ['label' => 'Home',     'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'home',             'tour' => 'home'],
-        ['label' => 'Explore',  'href' => '/cafes/discover.php',          'match' => '/cafes/',               'icon' => 'magnifying-glass', 'tour' => 'explore'],
-        ['label' => 'Messages', 'href' => '/chat/inbox.php',              'match' => '/chat/',                'icon' => 'chat-bubble',      'tour' => 'inbox', 'badge' => 'messages'],
-        ['label' => 'Orders',   'href' => '/orders/customer_history.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
-        ['label' => 'Profile',  'href' => '/profile/view.php',            'match' => '/profile/',             'icon' => 'user-circle',      'tour' => 'profile'],
+        ['label' => 'Home',          'href' => '/feed/index.php',              'match' => '/feed/index.php',       'icon' => 'home',             'tour' => 'home'],
+        ['label' => 'Explore',       'href' => '/cafes/discover.php',          'match' => '/cafes/',               'icon' => 'magnifying-glass', 'tour' => 'explore'],
+        ['label' => 'Messages',      'href' => '/chat/inbox.php',              'match' => '/chat/',                'icon' => 'chat-bubble',      'tour' => 'inbox', 'badge' => 'messages'],
+        ['label' => 'Notifications', 'href' => '/notifications.php',           'match' => '/notifications.php',    'icon' => 'heart',            'tour' => 'notif', 'badge' => 'notifications'],
+        ['label' => 'Orders',        'href' => '/orders/customer_history.php', 'match' => '/orders/',              'icon' => 'receipt',          'tour' => 'orders'],
+        ['label' => 'Profile',       'href' => '/profile/view.php',            'match' => '/profile/',             'icon' => 'user-circle',      'tour' => 'profile'],
     ];
 } elseif ($current_role === 'seller') {
     $desktop_nav = [
-        ['label' => 'Home',    'href' => '/queue/index.php',             'match' => '/queue/',        'icon' => 'home',       'tour' => 'home'],
-        ['label' => 'Feed',    'href' => '/feed/index.php',              'match' => '/feed/index.php','icon' => 'storefront', 'tour' => 'feed'],
-        ['label' => 'Menu',    'href' => '/menu/index.php',              'match' => '/menu/',         'icon' => 'queue-list', 'tour' => 'menu'],
-        ['label' => 'Orders',  'href' => '/orders/seller_dashboard.php', 'match' => '/orders/',       'icon' => 'receipt',    'tour' => 'orders'],
-        ['label' => 'Profile', 'href' => '/profile/view.php',            'match' => '/profile/',      'icon' => 'user-circle','tour' => 'profile'],
+        ['label' => 'Home',          'href' => '/queue/index.php',             'match' => '/queue/',        'icon' => 'home',       'tour' => 'home'],
+        ['label' => 'Feed',          'href' => '/feed/index.php',              'match' => '/feed/index.php','icon' => 'storefront', 'tour' => 'feed'],
+        ['label' => 'Messages',      'href' => '/queue/index.php',             'match' => '/chat/',         'icon' => 'chat-bubble','tour' => 'inbox', 'badge' => 'messages'],
+        ['label' => 'Notifications', 'href' => '/notifications.php',           'match' => '/notifications.php','icon' => 'heart',   'tour' => 'notif', 'badge' => 'notifications'],
+        ['label' => 'Menu',          'href' => '/menu/index.php',              'match' => '/menu/',         'icon' => 'queue-list', 'tour' => 'menu'],
+        ['label' => 'Orders',        'href' => '/orders/seller_dashboard.php', 'match' => '/orders/',       'icon' => 'receipt',    'tour' => 'orders'],
+        ['label' => 'Profile',       'href' => '/profile/view.php',            'match' => '/profile/',      'icon' => 'user-circle','tour' => 'profile'],
     ];
 } else {
     $desktop_nav = [];
@@ -243,7 +246,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 </head>
 <body class="bg-cream text-ink antialiased"<?= !empty($wants_location) ? ' data-wants-location="1"' : '' ?>>
 
-<div id="app-shell-grid" class="relative mx-auto min-h-screen w-full bg-cream <?= ($is_admin || $is_app_user) ? 'max-w-none lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:transition-[grid-template-columns] lg:duration-300 lg:ease-out' : ($full_width ? 'max-w-none shadow-none' : 'max-w-md shadow-xl') ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
+<div id="app-shell-grid" class="relative mx-auto min-h-screen w-full bg-cream <?= $is_admin ? 'max-w-none lg:grid lg:grid-cols-[248px_minmax(0,1fr)]' : ($is_app_user ? 'max-w-none lg:grid lg:grid-cols-[72px_minmax(0,1fr)]' : ($full_width ? 'max-w-none shadow-none' : 'max-w-md shadow-xl')) ?> <?= ($is_app_user && empty($hide_bottom_nav)) ? 'pb-20 lg:pb-0' : '' ?>">
 
 <?php if ($is_admin): ?>
     <!-- Admin sidebar (desktop) -->
@@ -305,31 +308,45 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 <?php else: ?>
 
 <?php if ($is_app_user): ?>
-    <!-- Desktop Left Sidebar (minimal social layout, collapsible to icon rail) -->
+    <!-- Desktop Left Sidebar (icon rail by default, expands smoothly on hover) -->
     <style>
-        #desktop-sidebar[data-collapsed="1"] .sb-label { display: none; }
-        #desktop-sidebar[data-collapsed="1"] .sb-logo { display: none; }
-        #desktop-sidebar[data-collapsed="1"] .sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
-        #desktop-sidebar[data-collapsed="1"] .sb-nav-link { justify-content: center; padding-left: 0; padding-right: 0; position: relative; }
-        #desktop-sidebar[data-collapsed="1"] .sb-badge { position: absolute; top: 4px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 9px; }
-        #desktop-sidebar[data-collapsed="1"] .sb-post-btn { padding-left: 0; padding-right: 0; }
-        #desktop-sidebar[data-collapsed="1"] .sb-loc-btn { justify-content: center; padding-left: 0; padding-right: 0; }
-        #desktop-sidebar[data-collapsed="1"] .sb-theme-full { display: none; }
-        #desktop-sidebar[data-collapsed="0"] .sb-theme-compact { display: none; }
-        #desktop-sidebar[data-collapsed="1"] .sb-user-card { flex-direction: column; gap: 6px; padding: 6px 4px; }
-        #desktop-sidebar[data-collapsed="1"] .sb-user-meta { display: none; }
-        #desktop-sidebar[data-collapsed="1"] #sidebar-hide-btn svg { transform: rotate(180deg); }
+        #desktop-sidebar .sb-label { display: none; }
+        #desktop-sidebar .sb-logo-full { display: none; }
+        #desktop-sidebar .sb-logo-mark { display: flex; }
+        #desktop-sidebar .sb-header { justify-content: center; padding-left: 0; padding-right: 0; }
+        #desktop-sidebar .sb-nav-link { justify-content: center; padding-left: 0; padding-right: 0; position: relative; }
+        #desktop-sidebar .sb-badge { position: absolute; top: 4px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 10px; }
+        #desktop-sidebar .sb-post-btn { padding-left: 0; padding-right: 0; }
+        #desktop-sidebar .sb-loc-btn { justify-content: center; padding-left: 0; padding-right: 0; }
+        #desktop-sidebar .sb-theme-full { display: none; }
+        #desktop-sidebar .sb-theme-compact { display: flex; }
+        #desktop-sidebar .sb-user-card { flex-direction: column; gap: 6px; padding: 6px 4px; }
+        #desktop-sidebar .sb-user-meta { display: none; }
+
+        #desktop-sidebar:hover { width: 248px; padding-left: 14px; padding-right: 14px; box-shadow: 0 20px 45px rgba(0,0,0,0.16); }
+        #desktop-sidebar:hover .sb-label { display: inline; }
+        #desktop-sidebar:hover .sb-logo-full { display: flex; }
+        #desktop-sidebar:hover .sb-logo-mark { display: none; }
+        #desktop-sidebar:hover .sb-header { justify-content: flex-start; padding-left: 8px; padding-right: 8px; }
+        #desktop-sidebar:hover .sb-nav-link { justify-content: space-between; padding-left: 12px; padding-right: 12px; }
+        #desktop-sidebar:hover .sb-badge { position: static; }
+        #desktop-sidebar:hover .sb-post-btn { padding-left: 16px; padding-right: 16px; }
+        #desktop-sidebar:hover .sb-loc-btn { justify-content: flex-start; padding-left: 12px; padding-right: 12px; }
+        #desktop-sidebar:hover .sb-theme-full { display: flex; }
+        #desktop-sidebar:hover .sb-theme-compact { display: none; }
+        #desktop-sidebar:hover .sb-user-card { flex-direction: row; gap: 10px; padding: 6px 8px; }
+        #desktop-sidebar:hover .sb-user-meta { display: block; }
     </style>
-    <aside id="desktop-sidebar" data-collapsed="0" class="sticky top-0 hidden h-screen w-[248px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-3.5 py-5 transition-all duration-300 ease-out lg:flex">
-        <div class="sb-header flex items-center justify-between px-2">
-            <a href="/index.php" class="sb-logo flex items-center">
+    <div class="hidden lg:block" aria-hidden="true"></div>
+    <aside id="desktop-sidebar" class="fixed left-0 top-0 z-40 hidden h-screen w-[72px] flex-col overflow-hidden whitespace-nowrap border-r border-line bg-surface px-2 py-5 transition-all duration-200 ease-out lg:flex">
+        <div class="sb-header flex items-center px-2">
+            <a href="/index.php" class="sb-logo-full items-center">
                 <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-7 w-auto dark:hidden">
                 <img src="/assets/images/logo-nav-light.png" alt="Higoffe" class="hidden h-7 w-auto dark:block">
             </a>
-            <button type="button" id="sidebar-hide-btn" title="Collapse sidebar" aria-label="Toggle sidebar"
-                    class="flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-surface2 hover:text-ink">
-                <?php icon('chevron-left', 'w-4 h-4 transition-transform duration-200'); ?>
-            </button>
+            <a href="/index.php" class="sb-logo-mark h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent" title="Higoffe">
+                <?php icon('storefront', 'w-5 h-5'); ?>
+            </a>
         </div>
 
         <nav class="mt-6 flex flex-1 flex-col gap-1">
@@ -337,19 +354,33 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
                 <?php
                     $is_nav_active = strpos($current_path, $item['match']) === 0;
                     $badge_count = 0;
-                    if (($item['badge'] ?? '') === 'notifications') $badge_count = $unread_notifications;
-                    if (($item['badge'] ?? '') === 'messages') $badge_count = $unread_messages;
+                    $badge_kind = $item['badge'] ?? '';
+                    if ($badge_kind === 'notifications') $badge_count = $unread_notifications;
+                    if ($badge_kind === 'messages') $badge_count = $unread_messages;
                 ?>
                 <a href="<?= $item['href'] ?>"
                    title="<?= htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') ?>"
                    data-tour="<?= ($item['tour'] ?? '') === 'notif' ? 'notif-bell' : 'nav-' . $item['tour'] ?>"
                    class="sb-nav-link flex items-center justify-between rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors <?= $is_nav_active ? 'bg-accent/15 text-accent font-bold' : 'text-muted hover:bg-surface2 hover:text-ink' ?>">
-                    <span class="flex items-center gap-3">
-                        <?php icon($item['icon'], 'w-5 h-5 shrink-0'); ?>
+                    <span class="relative flex items-center gap-3">
+                        <span class="relative inline-flex shrink-0">
+                            <?php icon($item['icon'], 'w-5 h-5 shrink-0'); ?>
+                            <?php if ($badge_count > 0): ?>
+                                <span class="absolute -right-0.5 -top-0.5 flex h-2 w-2">
+                                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75"></span>
+                                    <span class="relative inline-flex h-2 w-2 rounded-full bg-rose-500"></span>
+                                </span>
+                            <?php endif; ?>
+                        </span>
                         <span class="sb-label"><?= $item['label'] ?></span>
                     </span>
                     <?php if ($badge_count > 0): ?>
-                        <span class="sb-badge flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-bold text-white"><?= $badge_count > 99 ? '99+' : $badge_count ?></span>
+                        <span class="sb-badge inline-flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white shadow-sm">
+                            <?php if ($badge_kind === 'notifications'): ?>
+                                <span aria-hidden="true">&#9829;</span>
+                            <?php endif; ?>
+                            <?= $badge_count > 99 ? '99+' : $badge_count ?>
+                        </span>
                     <?php endif; ?>
                 </a>
             <?php endforeach; ?>
@@ -411,57 +442,30 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
         </div>
     </aside>
 
-    <!-- Desktop floating Show Sidebar button (visible when sidebar is hidden) -->
-    <button type="button" id="sidebar-show-btn" title="Show sidebar" aria-label="Show sidebar"
-            class="fixed left-4 top-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink opacity-0 scale-90 pointer-events-none shadow-md transition-all duration-200 ease-out hover:border-accent hover:text-accent lg:flex">
-        <?php icon('chevron-right', 'w-4 h-4'); ?>
-    </button>
-
     <!-- Desktop Top-Right Floating Notification Bell -->
     <?php if (strpos($current_path, '/chat/') !== 0): ?>
         <a href="/notifications.php" aria-label="Notifications" data-tour="notif-bell"
            class="fixed right-5 top-4 z-40 hidden h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md transition hover:border-accent hover:text-accent lg:flex <?= strpos($current_path, '/notifications.php') === 0 ? 'ring-2 ring-accent text-accent' : '' ?>">
             <?php icon('bell', 'w-5 h-5'); ?>
             <?php if ($unread_notifications > 0): ?>
-                <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white"><?= $unread_notifications > 99 ? '99+' : $unread_notifications ?></span>
+                <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60"></span>
+                    <span class="relative"><?= $unread_notifications > 99 ? '99+' : $unread_notifications ?></span>
+                </span>
             <?php endif; ?>
         </a>
     <?php endif; ?>
 
     <script>
     (function () {
-        var key = 'higoffe_sidebar_hidden';
-        function applySidebarState() {
-            var shell = document.getElementById('app-shell-grid');
-            var aside = document.getElementById('desktop-sidebar');
-            if (!shell || !aside) return;
-            var collapsed = false;
-            try { collapsed = localStorage.getItem(key) === '1'; } catch (e) {}
-
-            aside.dataset.collapsed = collapsed ? '1' : '0';
-            aside.classList.toggle('lg:w-[72px]', collapsed);
-            aside.classList.toggle('lg:px-2', collapsed);
-            aside.classList.toggle('w-[248px]', !collapsed);
-            aside.classList.toggle('px-3.5', !collapsed);
-
-            shell.classList.toggle('lg:grid-cols-[248px_minmax(0,1fr)]', !collapsed);
-            shell.classList.toggle('lg:grid-cols-[72px_minmax(0,1fr)]', collapsed);
-        }
         document.addEventListener('click', function (e) {
-            if (e.target.closest('#sidebar-hide-btn')) {
-                var next = false;
-                try { next = localStorage.getItem(key) !== '1'; localStorage.setItem(key, next ? '1' : '0'); } catch (err) {}
-                applySidebarState();
-            } else if (e.target.closest('#sb-theme-cycle-btn')) {
+            if (e.target.closest('#sb-theme-cycle-btn')) {
                 var isDark = document.documentElement.classList.contains('dark');
                 var target = isDark ? 'light' : 'dark';
                 var btn = document.querySelector('[data-theme-set="' + target + '"]');
                 if (btn) btn.click();
             }
         });
-        applySidebarState();
-        document.addEventListener('DOMContentLoaded', applySidebarState);
-        document.addEventListener('turbo:load', applySidebarState);
     })();
     </script>
 <?php endif; ?>
