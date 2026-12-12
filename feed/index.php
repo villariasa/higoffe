@@ -146,7 +146,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Desktop Right Discovery Sidebar -->
-    <aside class="hidden space-y-4 self-start lg:sticky lg:top-20 lg:block">
+    <aside class="no-scrollbar hidden space-y-4 self-start lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-16">
         <?php $popular_cafes = array_slice($all_cafes ?? [], 0, 3); ?>
         <?php if (!empty($popular_cafes)): ?>
             <div class="rounded-2xl border border-line bg-surface p-4">
