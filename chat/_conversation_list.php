@@ -5,7 +5,7 @@ require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../includes/components.php';
 
-$active_conversation_id = $active_conversation_id ?? 0;
+$active_conversation_id = $active_conversation_id ?? '';
 
 $listConversationModel = new Conversation($pdo);
 $listOrderModel = new Order($pdo);
@@ -19,13 +19,13 @@ if ($role === 'customer') {
 }
 
 if (!function_exists('higoffe_msg_preview')) {
-    function higoffe_msg_preview(array $conv, int $viewer_id): string {
+    function higoffe_msg_preview(array $conv, string $viewer_id): string {
         if (!empty($conv['active_order_id']) && !empty($conv['active_order_status'])) {
             return 'Order #' . (string) $conv['active_order_id'] . ' · ' . $conv['active_order_status'];
         }
         $type = (string) ($conv['last_message_type'] ?? '');
         $body = trim((string) ($conv['last_message_body'] ?? ''));
-        $mine = (int) ($conv['last_message_sender_id'] ?? 0) === $viewer_id;
+        $mine = (string) ($conv['last_message_sender_id'] ?? '') === $viewer_id;
         if ($type === 'image') {
             return ($mine ? 'You: ' : '') . 'Sent a photo';
         }
@@ -103,7 +103,7 @@ if (!function_exists('higoffe_msg_preview')) {
                         $row_avatar = $role === 'customer' ? ($conv['logo_url'] ?? null) : ($conv['customer_avatar_url'] ?? null);
                     }
                     $unread  = (int) ($conv['unread_count'] ?? 0);
-                    $preview = higoffe_msg_preview($conv, $user_id);
+                    $preview = higoffe_msg_preview($conv, (string) $user_id);
                     ?>
                     <a href="/chat/conversation.php?id=<?= (string) $conv['conversation_id'] ?>"
                        data-conv-type="<?= $type_key ?>"
