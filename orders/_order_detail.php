@@ -137,7 +137,7 @@ require_once __DIR__ . '/../config/PayMongo.php';
                         }, 3000);
                     }
                     <?php if ($saved_qr !== ''): ?>
-                    startPoll(<?= (string) $order_id ?>);
+                    startPoll(<?= json_encode((string) $order_id) ?>);
                     <?php endif; ?>
                     if (window.__higoffeQrPhBound) return;
                     window.__higoffeQrPhBound = true;
