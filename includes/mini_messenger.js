@@ -40,7 +40,7 @@
         if (deleted) {
             inner = '<span class="text-[11px] italic opacity-75">Message deleted</span>';
         } else if (m.message_type === 'order_card') {
-            inner = '<span class="text-xs font-bold">Order #' + esc(m.order_id || '') + '</span>';
+            inner = '<a href="/orders/view.php?id=' + encodeURIComponent(m.order_id || '') + '" class="inline-flex items-center gap-1 text-xs font-bold underline">Order #' + esc(m.order_id || '') + ' &rarr;</a>';
         } else if (m.message_type === 'image' && m.image_url) {
             inner = '<img src="' + esc(m.image_url) + '" alt="" class="max-h-36 rounded-lg object-cover">' +
                 (m.body ? '<p class="mt-1 whitespace-pre-wrap break-words">' + linkify(m.body) + '</p>' : '');
@@ -97,8 +97,10 @@
         const body = document.getElementById('mini-messenger-body');
         const backBtn = document.getElementById('mini-messenger-back');
         const titleEl = document.getElementById('mini-messenger-title');
+        const orderBtn = document.getElementById('mini-messenger-order-btn');
         const fullLink = document.getElementById('mini-messenger-full-link');
         if (backBtn) { backBtn.classList.add('hidden'); backBtn.classList.remove('flex'); }
+        if (orderBtn) { orderBtn.classList.add('hidden'); orderBtn.setAttribute('href', '#'); }
         if (titleEl) titleEl.textContent = 'Messages';
         if (fullLink) fullLink.setAttribute('href', '/chat/inbox.php');
         if (!body) return;
@@ -140,8 +142,10 @@
         const body = document.getElementById('mini-messenger-body');
         const backBtn = document.getElementById('mini-messenger-back');
         const titleEl = document.getElementById('mini-messenger-title');
+        const orderBtn = document.getElementById('mini-messenger-order-btn');
         const fullLink = document.getElementById('mini-messenger-full-link');
         if (backBtn) { backBtn.classList.remove('hidden'); backBtn.classList.add('flex'); }
+        if (orderBtn) { orderBtn.classList.add('hidden'); }
         if (titleEl) titleEl.textContent = title || 'Chat';
         if (fullLink) fullLink.setAttribute('href', '/chat/conversation.php?id=' + encodeURIComponent(convId));
         if (!body) return;
@@ -160,6 +164,10 @@
         try {
             const res = await fetch('/chat/poll_messages.php?conversation_id=' + encodeURIComponent(convId) + '&after_id=', { cache: 'no-store' });
             const data = await res.json();
+            if (orderBtn && data.is_cafe && data.viewer_role === 'customer') {
+                orderBtn.setAttribute('href', '/orders/create_order_card.php?conversation_id=' + encodeURIComponent(convId));
+                orderBtn.classList.remove('hidden');
+            }
             const rows = data.messages || [];
             const myUid = getMyUserId();
             msgWrap.innerHTML = '';

@@ -86,6 +86,8 @@ if ($client_order_sig !== '' && $client_order_sig !== $order_sig && $latest_stub
 }
 
 echo json_encode([
+    "is_cafe"            => ($conversation['conversation_type'] ?? 'cafe') === 'cafe',
+    "viewer_role"        => $role,
     "messages"           => $messages,
     "reactions"          => $reactions,
     "deleted_ids"        => $deleted_ids,

@@ -28,6 +28,7 @@ $mini_uid = (string) ($_SESSION['user_id'] ?? '');
                 <span id="mini-messenger-title" class="truncate text-sm font-extrabold text-ink">Messages</span>
             </div>
             <div class="flex shrink-0 items-center gap-1">
+                <a id="mini-messenger-order-btn" href="#" class="hidden shrink-0 rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-white hover:opacity-90">+ Order</a>
                 <a id="mini-messenger-full-link" href="/chat/inbox.php" title="Open full view" class="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-surface2 hover:text-ink">
                     <?php icon('arrow-top-right', 'w-4 h-4'); ?>
                 </a>
