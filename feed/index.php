@@ -58,13 +58,16 @@ $wants_location = true;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="mx-auto max-w-6xl px-4 pb-24 pt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_330px] lg:gap-7 lg:px-6 lg:pt-6 lg:pb-12">
-    <!-- Center Feed Column -->
-    <div class="min-w-0 max-w-2xl mx-auto w-full">
-        <!-- Search bar -->
-        <div class="mb-3">
+<div class="mx-auto max-w-6xl px-4 pb-24 pt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px] lg:gap-8 lg:px-6 lg:pt-6 lg:pb-12">
+    <!-- Center Feed Column (680-720px max) -->
+    <div class="mx-auto w-full min-w-0 max-w-[700px]">
+        <!-- Mobile Search bar (desktop uses Top Navigation Header search) -->
+        <div class="mb-3 lg:hidden">
             <?php render_search_bar('/cafes/discover.php', 'Search cafés, drinks, and posts…'); ?>
         </div>
+
+        <!-- Desktop Feed Heading -->
+        <h1 class="mb-3 hidden text-xl font-extrabold tracking-tight text-ink lg:block">Discover something new</h1>
 
         <!-- Quick Composer Trigger (Moments + Sips + Daily Brew) -->
         <div class="mb-3 flex items-center gap-2.5 rounded-2xl border border-line bg-surface p-3">
@@ -142,8 +145,61 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </div>
 
-    <!-- Desktop Right Rail (minimal: Suggested for you + Trending) -->
-    <aside class="hidden space-y-4 self-start lg:sticky lg:top-6 lg:block">
+    <!-- Desktop Right Discovery Sidebar -->
+    <aside class="hidden space-y-4 self-start lg:sticky lg:top-20 lg:block">
+        <?php $popular_cafes = array_slice($all_cafes ?? [], 0, 3); ?>
+        <?php if (!empty($popular_cafes)): ?>
+            <div class="rounded-2xl border border-line bg-surface p-4">
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-ink">Popular Cafés</h2>
+                    <a href="/cafes/discover.php" class="text-xs font-bold text-accent hover:underline">Explore</a>
+                </div>
+                <div class="space-y-3">
+                    <?php foreach ($popular_cafes as $pc): ?>
+                        <?php $pc_img = !empty($pc['cover_url']) ? $pc['cover_url'] : ($pc['logo_url'] ?? ''); ?>
+                        <a href="/cafes/view.php?id=<?= (string) $pc['cafe_id'] ?>" class="group block overflow-hidden rounded-xl border border-line bg-surface2/50 transition hover:border-accent">
+                            <?php if ($pc_img !== ''): ?>
+                                <div class="h-24 w-full overflow-hidden bg-surface2">
+                                    <img src="<?= htmlspecialchars(Uploads::mediaUrl($pc_img), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]">
+                                </div>
+                            <?php endif; ?>
+                            <div class="p-2.5">
+                                <p class="truncate text-xs font-bold text-ink group-hover:text-accent"><?= htmlspecialchars($pc['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <p class="mt-0.5 line-clamp-1 text-[11px] text-muted"><?= htmlspecialchars(!empty($pc['description']) ? $pc['description'] : ($pc['address'] ?? 'Local café'), ENT_QUOTES, 'UTF-8') ?></p>
+                            </div>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if (!empty($trending)): ?>
+            <div class="rounded-2xl border border-line bg-surface p-4">
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-sm font-extrabold text-ink">Trending Menu</h2>
+                    <a href="/cafes/discover.php" class="text-xs font-bold text-accent hover:underline">See all</a>
+                </div>
+                <div class="space-y-2">
+                    <?php foreach ($trending as $product): ?>
+                        <a href="/cafes/view.php?id=<?= (string) $product['cafe_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-surface2">
+                            <div class="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-surface2">
+                                <?php if (!empty($product['image_url'])): ?>
+                                    <img src="<?= htmlspecialchars(Uploads::mediaUrl($product['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
+                                <?php else: ?>
+                                    <div class="flex h-full w-full items-center justify-center text-muted"><?php icon('beaker', 'w-5 h-5'); ?></div>
+                                <?php endif; ?>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-xs font-bold text-ink"><?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <p class="truncate text-[11px] text-muted"><?= htmlspecialchars($product['cafe_name'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+                            </div>
+                            <span class="shrink-0 text-xs font-black text-accent">&#8369;<?= number_format((float) $product['base_price'], 2) ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
         <?php if (!empty($suggested_users)): ?>
             <div class="rounded-2xl border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center justify-between">
@@ -166,33 +222,6 @@ require_once __DIR__ . '/../includes/header.php';
                                 Follow
                             </button>
                         </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        <?php endif; ?>
-
-        <?php if (!empty($trending)): ?>
-            <div class="rounded-2xl border border-line bg-surface p-4">
-                <div class="mb-3 flex items-center justify-between">
-                    <h2 class="text-sm font-extrabold text-ink">Trending</h2>
-                    <a href="/cafes/discover.php" class="text-xs font-bold text-accent hover:underline">Explore</a>
-                </div>
-                <div class="space-y-2">
-                    <?php foreach ($trending as $product): ?>
-                        <a href="/cafes/view.php?id=<?= (string) $product['cafe_id'] ?>" class="flex items-center gap-2.5 rounded-xl p-1.5 transition hover:bg-surface2">
-                            <div class="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-surface2">
-                                <?php if (!empty($product['image_url'])): ?>
-                                    <img src="<?= htmlspecialchars(Uploads::mediaUrl($product['image_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover">
-                                <?php else: ?>
-                                    <div class="flex h-full w-full items-center justify-center text-muted"><?php icon('beaker', 'w-5 h-5'); ?></div>
-                                <?php endif; ?>
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-xs font-bold text-ink"><?= htmlspecialchars($product['product_name'], ENT_QUOTES, 'UTF-8') ?></p>
-                                <p class="truncate text-[11px] text-muted"><?= htmlspecialchars($product['cafe_name'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
-                            </div>
-                            <span class="shrink-0 text-xs font-black text-accent">&#8369;<?= number_format((float) $product['base_price'], 2) ?></span>
-                        </a>
                     <?php endforeach; ?>
                 </div>
             </div>

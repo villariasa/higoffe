@@ -443,19 +443,7 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
         </div>
     </aside>
 
-    <!-- Desktop Top-Right Floating Notification Bell -->
-    <?php if (strpos($current_path, '/chat/') !== 0): ?>
-        <a href="/notifications.php" aria-label="Notifications" data-tour="notif-bell"
-           class="fixed right-5 top-4 z-40 hidden h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-md transition hover:border-accent hover:text-accent lg:flex <?= strpos($current_path, '/notifications.php') === 0 ? 'ring-2 ring-accent text-accent' : '' ?>">
-            <?php icon('bell', 'w-5 h-5'); ?>
-            <?php if ($unread_notifications > 0): ?>
-                <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm">
-                    <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60"></span>
-                    <span class="relative"><?= $unread_notifications > 99 ? '99+' : $unread_notifications ?></span>
-                </span>
-            <?php endif; ?>
-        </a>
-    <?php endif; ?>
+    <!-- Desktop Top-Right Floating Notification Bell removed; moved into Top Navigation Header -->
 
     <script>
     (function () {
@@ -472,6 +460,53 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 <?php endif; ?>
 
 <div class="min-w-0 <?= ($is_app_user && empty($hide_bottom_nav)) ? 'lg:pb-10' : '' ?>">
+    <?php if ($is_app_user && empty($no_shell)): ?>
+        <!-- Desktop Top Navigation Header: Brand | Global Search | Create / Notifications / Profile -->
+        <header class="sticky top-0 z-30 hidden h-14 items-center justify-between gap-6 border-b border-line bg-surface/95 px-6 backdrop-blur lg:flex">
+            <a href="/index.php" class="flex shrink-0 items-center gap-2">
+                <img src="/assets/images/logo-nav.png" alt="Higoffe" class="h-6 w-auto dark:hidden">
+                <img src="/assets/images/logo-nav-light.png" alt="Higoffe" class="hidden h-6 w-auto dark:block">
+            </a>
+
+            <form method="get" action="/cafes/discover.php" class="mx-auto w-full max-w-md">
+                <div class="relative">
+                    <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
+                        <?php icon('magnifying-glass', 'w-4 h-4'); ?>
+                    </span>
+                    <input type="search" name="q" value="<?= htmlspecialchars((string) ($_GET['q'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                           placeholder="Search cafés, people, drinks…"
+                           class="w-full rounded-full border border-line bg-surface2 py-1.5 pl-10 pr-4 text-xs text-ink placeholder:text-muted focus:border-accent focus:outline-none">
+                </div>
+            </form>
+
+            <div class="flex shrink-0 items-center gap-2">
+                <a href="/feed/create_post.php" title="Create post" aria-label="Create post"
+                   class="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface2 text-ink transition hover:border-accent hover:text-accent">
+                    <?php icon('plus', 'w-4 h-4'); ?>
+                </a>
+                <a href="/notifications.php" title="Notifications" aria-label="Notifications" data-tour="notif-bell"
+                   class="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface2 text-ink transition hover:border-accent hover:text-accent <?= strpos($current_path, '/notifications.php') === 0 ? 'ring-2 ring-accent text-accent' : '' ?>">
+                    <?php icon('bell', 'w-4 h-4'); ?>
+                    <?php if ($unread_notifications > 0): ?>
+                        <span class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white shadow-sm">
+                            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60"></span>
+                            <span class="relative"><?= $unread_notifications > 99 ? '99+' : $unread_notifications ?></span>
+                        </span>
+                    <?php endif; ?>
+                </a>
+                <a href="/profile/view.php" title="Profile" aria-label="Profile"
+                   class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-line bg-surface2 text-ink transition hover:border-accent">
+                    <?php if (!empty($_SESSION['avatar_url'])): ?>
+                        <img src="<?= htmlspecialchars($_SESSION['avatar_url'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
+                    <?php else: ?>
+                        <span class="text-xs font-bold text-accent">
+                            <?= htmlspecialchars(mb_strtoupper(mb_substr((string) ($_SESSION['full_name'] ?? '?'), 0, 1)), ENT_QUOTES, 'UTF-8') ?>
+                        </span>
+                    <?php endif; ?>
+                </a>
+            </div>
+        </header>
+    <?php endif; ?>
 <?php if (!$no_shell): ?>
     <?php if ($page_title !== null): ?>
         <!-- Mobile sub-page top bar: back + title -->
