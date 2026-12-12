@@ -100,7 +100,7 @@ $is_order_card = ($m['message_type'] === 'order_card' && !empty($m['order_id']))
                         <span class="text-xs">Message deleted</span>
                     <?php else: ?>
                         <?php if (!empty($m['reply_to_message_id'])):
-                            $r_sender = ((int) ($m['reply_sender_id'] ?? 0) === $user_id) ? ($my_name ?? 'You') : ($other_name ?? 'User');
+                            $r_sender = ((string) ($m['reply_sender_id'] ?? '') === $user_id) ? ($my_name ?? 'You') : ($other_name ?? 'User');
                             $r_text = !empty($m['reply_is_deleted'])
                                 ? 'Deleted message'
                                 : (($m['reply_type'] ?? '') === 'image' ? (!empty($m['reply_body']) ? $m['reply_body'] : 'Photo') : ($m['reply_body'] ?? 'Message'));

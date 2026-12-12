@@ -55,6 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $messageModel     = new Message($pdo);
 $messages         = $messageModel->getAllForConversation($conversation_id);
+if (!empty($messages)) {
+    $slot = $conversationModel->viewerSlot($conversation, $user_id, $role);
+    $conversationModel->markRead($conversation_id, $slot, (string) end($messages)['message_id']);
+}
 $reactions_by_msg = $messageModel->getReactionsForConversation($conversation_id, $user_id);
 $orderModel       = new Order($pdo);
 $upload_auth      = Uploads::issueToken($user_id, 'chat');
@@ -204,8 +208,8 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Messages -->
         <div id="message-list" class="flex-1 overflow-y-auto overscroll-contain px-3 py-3"
-             data-conversation-id="<?= $conversation_id ?>"
-             data-after-id="<?= !empty($messages) ? (int) end($messages)['message_id'] : 0 ?>">
+             data-conversation-id="<?= htmlspecialchars($conversation_id, ENT_QUOTES, 'UTF-8') ?>"
+             data-after-id="<?= !empty($messages) ? htmlspecialchars((string) end($messages)['message_id'], ENT_QUOTES, 'UTF-8') : '' ?>">
             <?php if (empty($messages)): ?>
                 <div id="chat-empty-state" class="flex h-full flex-col items-center justify-center py-10 text-center">
                     <p class="text-sm font-bold text-ink">No messages yet</p>
@@ -376,7 +380,7 @@ require_once __DIR__ . '/../includes/header.php';
     const list           = document.getElementById('message-list');
     const conversationId = list.dataset.conversationId;
     let afterId          = list.dataset.afterId || '';
-    const myUserId       = <?= (string) $user_id ?>;
+    const myUserId       = <?= json_encode((string) $user_id) ?>;
     const myName         = <?= json_encode($my_name) ?>;
     const myAvatar       = <?= json_encode($my_avatar) ?>;
     const otherName      = <?= json_encode($other_name) ?>;
@@ -398,7 +402,7 @@ require_once __DIR__ . '/../includes/header.php';
         workerUrl: <?= json_encode($upload_auth['worker_url']) ?>,
         token:     <?= json_encode($upload_auth['token']) ?>,
         expiry:    <?= (int) $upload_auth['expiry'] ?>,
-        userId:    <?= (string) $upload_auth['user_id'] ?>,
+        userId:    <?= json_encode((string) $upload_auth['user_id']) ?>,
         scope:     <?= json_encode($upload_auth['scope']) ?>,
     };
 
@@ -1092,16 +1096,19 @@ require_once __DIR__ . '/../includes/header.php';
     }
 
     let initialPin = true;
-    setTimeout(() => { initialPin = false; }, 2000);
+    const stopInitialPin = () => { initialPin = false; };
+    list.addEventListener('wheel', stopInitialPin, { passive: true, once: true });
+    list.addEventListener('touchstart', stopInitialPin, { passive: true, once: true });
+    setTimeout(stopInitialPin, 3000);
     list.addEventListener('load', () => {
         if (initialPin || isNearBottom()) scrollToBottom();
     }, true);
 
     scrollToBottom();
     requestAnimationFrame(scrollToBottom);
+    window.addEventListener('load', () => { if (initialPin) scrollToBottom(); });
     document.addEventListener('turbo:load', scrollToBottom);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-    poll();
     const pollTimer = setInterval(poll, 2500);
 })();
 </script>

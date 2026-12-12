@@ -15,6 +15,20 @@ class ProductAddon {
         return $stmt->fetchAll();
     }
 
+    /** Batch-load addons for multiple products, keyed by product_id. */
+    public function getByProducts(array $product_ids): array {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $product_ids))));
+        if (empty($ids)) return [];
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare("SELECT * FROM product_addons WHERE product_id IN ({$placeholders}) ORDER BY addon_id");
+        $stmt->execute($ids);
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $grouped[(string) $row['product_id']][] = $row;
+        }
+        return $grouped;
+    }
+
     public function getById(string $addon_id) {
         $sql = "SELECT * FROM product_addons WHERE addon_id = :addon_id";
         $stmt = $this->pdo->prepare($sql);

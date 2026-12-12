@@ -15,6 +15,20 @@ class ProductSize {
         return $stmt->fetchAll();
     }
 
+    /** Batch-load sizes for multiple products, keyed by product_id. */
+    public function getByProducts(array $product_ids): array {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $product_ids))));
+        if (empty($ids)) return [];
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $stmt = $this->pdo->prepare("SELECT * FROM product_sizes WHERE product_id IN ({$placeholders}) ORDER BY size_id");
+        $stmt->execute($ids);
+        $grouped = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $grouped[(string) $row['product_id']][] = $row;
+        }
+        return $grouped;
+    }
+
     public function getById(string $size_id) {
         $sql = "SELECT * FROM product_sizes WHERE size_id = :size_id";
         $stmt = $this->pdo->prepare($sql);

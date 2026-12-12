@@ -7,8 +7,9 @@ require_once __DIR__ . '/../models/ProductAddon.php';
 
 $menu_cafe_id = (string) $conversation['cafe_id'];
 $menu_products = (new Product($pdo))->getAvailableByCafe($menu_cafe_id, (string) $_SESSION['user_id']);
-$menu_sizeModel = new ProductSize($pdo);
-$menu_addonModel = new ProductAddon($pdo);
+$menu_product_ids = array_map(static fn($mp) => (string) $mp['product_id'], $menu_products);
+$menu_sizes_by_pid  = (new ProductSize($pdo))->getByProducts($menu_product_ids);
+$menu_addons_by_pid = (new ProductAddon($pdo))->getByProducts($menu_product_ids);
 
 $menu_catalog = [];
 foreach ($menu_products as $mp) {
@@ -19,8 +20,8 @@ foreach ($menu_products as $mp) {
         'description'  => $mp['description'] ?? '',
         'base_price'   => (float) $mp['base_price'],
         'image_url'    => $mp['image_url'] ?? '',
-        'sizes'        => $menu_sizeModel->getByProduct($pid),
-        'addons'       => $menu_addonModel->getByProduct($pid),
+        'sizes'        => $menu_sizes_by_pid[$pid] ?? [],
+        'addons'       => $menu_addons_by_pid[$pid] ?? [],
     ];
 }
 ?>
