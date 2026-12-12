@@ -62,6 +62,8 @@
         const productChip = card.querySelector('a[href*="/menu/view.php"]');
         const productUrl = productChip ? productChip.getAttribute('href') : '';
         const productName = productChip ? (productChip.querySelector('p.font-bold, p.font-semibold, .truncate')?.textContent.trim() || 'View item') : '';
+        const productImg = productChip ? (productChip.querySelector('img')?.getAttribute('src') || '') : '';
+        const productPrice = productChip ? (productChip.querySelector('p.text-muted, p:nth-of-type(2)')?.textContent.trim() || '') : '';
 
         const sipVideo = card.querySelector('.sip-video');
         const videoSrc = sipVideo ? sipVideo.getAttribute('src') : '';
@@ -77,7 +79,7 @@
 
         return {
             postId, authorUrl, avatarSrc, authorName, caption,
-            brewTag, productUrl, productName,
+            brewTag, productUrl, productName, productImg, productPrice,
             videoSrc, imgs, likeCount, liked, commentCount, saved, card
         };
     }
@@ -520,7 +522,21 @@
                 `  <div class="pointer-events-none absolute bottom-24 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/40 px-2.5 py-1 backdrop-blur-sm">${dots}</div>` +
                 `</div>`;
         } else {
-            mediaHtml = `<div class="max-w-md px-6 text-center text-base font-medium leading-relaxed text-white/90">${esc(p.caption || 'Higoffe post')}</div>`;
+            const productCardHtml = p.productUrl ? `
+                <a href="${esc(p.productUrl)}" class="mt-4 flex w-full max-w-xs items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 text-left backdrop-blur-md transition hover:bg-white/20">
+                    <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10">
+                        ${p.productImg
+                            ? `<img src="${esc(p.productImg)}" alt="" class="h-full w-full object-cover">`
+                            : `<div class="flex h-full w-full items-center justify-center text-white/60"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg></div>`
+                        }
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-sm font-bold text-white">${esc(p.productName)}</p>
+                        ${p.productPrice ? `<p class="text-xs font-semibold text-amber-300">${esc(p.productPrice)}</p>` : ''}
+                    </div>
+                    <span class="shrink-0 rounded-full bg-accent px-3 py-1 text-[11px] font-bold text-white">Order &rarr;</span>
+                </a>` : '';
+            mediaHtml = `<div class="flex max-w-md flex-col items-center px-6 text-center"><p class="text-base font-medium leading-relaxed text-white/90">${esc(p.caption || 'Higoffe post')}</p>${productCardHtml}</div>`;
         }
 
         const avatarHtml = p.avatarSrc
@@ -532,7 +548,7 @@
             higoffeMeta.push(`<span class="inline-flex items-center rounded-full bg-accent/90 px-2.5 py-0.5 text-[10px] font-extrabold text-white">${esc(p.brewTag)}</span>`);
         }
         if (p.productUrl) {
-            higoffeMeta.push(`<a href="${esc(p.productUrl)}" class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm hover:bg-white/25">Order · ${esc(p.productName)} &rarr;</a>`);
+            higoffeMeta.push(`<a href="${esc(p.productUrl)}" class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm hover:bg-white/25">Order · ${esc(p.productName)}${p.productPrice ? ' · ' + esc(p.productPrice) : ''} &rarr;</a>`);
         }
 
         const slide = document.createElement('section');
