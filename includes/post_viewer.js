@@ -361,7 +361,6 @@
         commentSheet.classList.remove('hidden');
         commentSheet.classList.add('flex');
         syncVisualViewport();
-        sheetInput.focus();
     }
 
     function closeCommentsSheet() {

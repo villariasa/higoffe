@@ -426,7 +426,6 @@ require_once __DIR__ . '/../includes/header.php';
             const section = container.querySelector('.comment-section[data-post-id="' + cmtBtn.dataset.postId + '"]');
             if (section) {
                 section.classList.toggle('hidden');
-                if (!section.classList.contains('hidden')) section.querySelector('.comment-input')?.focus();
             }
             return;
         }
