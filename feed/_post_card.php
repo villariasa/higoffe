@@ -1,8 +1,11 @@
 <?php
 // Partial — renders one feed post card.
 // Expects $post, $comments_by_post, $images_by_post in scope.
-$is_cafe_post = !empty($post['cafe_id']);
-$is_own_post  = (string) $post['author_user_id'] === (string) $_SESSION['user_id'];
+$is_cafe_post  = !empty($post['cafe_id']);
+$viewer_uid    = (string) ($_SESSION['user_id'] ?? '');
+$viewer_role   = (string) ($_SESSION['role'] ?? '');
+$is_guest_card = $viewer_uid === '';
+$is_own_post   = !$is_guest_card && (string) $post['author_user_id'] === $viewer_uid;
 $caption      = (string) ($post['caption'] ?? '');
 $long_caption = mb_strlen($caption) > 220;
 $is_liked     = !empty($post['liked_by_viewer']);
@@ -58,7 +61,7 @@ $is_saved     = !empty($post['saved_by_viewer']);
                         <?php icon('trash', 'w-4 h-4'); ?>
                     </button>
                 </form>
-            <?php else: ?>
+            <?php elseif (!$is_guest_card): ?>
                 <form method="post" action="/reports/submit.php" class="report-form" data-confirm="Report this post to moderators?">
                     <input type="hidden" name="target_type" value="post">
                     <input type="hidden" name="target_id" value="<?= (string) $post['post_id'] ?>">
@@ -101,7 +104,7 @@ $is_saved     = !empty($post['saved_by_viewer']);
                 <p class="caption-full hidden whitespace-pre-wrap"><?= htmlspecialchars($caption, ENT_QUOTES, 'UTF-8') ?>
                     <button type="button" class="see-less-btn ml-1 text-xs font-bold text-muted hover:underline">See less</button>
                 </p>
-            <?php else: ?>
+            <?php elseif (!$is_guest_card): ?>
                 <p class="whitespace-pre-wrap"><?= htmlspecialchars($caption, ENT_QUOTES, 'UTF-8') ?></p>
             <?php endif; ?>
         </div>
@@ -145,14 +148,14 @@ $is_saved     = !empty($post['saved_by_viewer']);
             <span class="bookmark-solid <?= $is_saved ? '' : 'hidden' ?>"><?php icon('bookmark-solid', 'w-[18px] h-[18px]'); ?></span>
         </button>
 
-        <?php if ($is_cafe_post && $_SESSION['role'] === 'customer'): ?>
+        <?php if ($is_cafe_post && $viewer_role === 'customer'): ?>
             <form method="post" action="/chat/start.php" class="ml-auto">
                 <input type="hidden" name="cafe_id" value="<?= (string) $post['cafe_id'] ?>">
                 <button type="submit" class="inline-flex items-center gap-1 rounded-full bg-coffee px-3.5 py-1.5 text-[11px] font-bold text-white hover:opacity-90">
                     <?php icon('chat-bubble', 'w-3.5 h-3.5'); ?> Inquire
                 </button>
             </form>
-        <?php elseif (!$is_cafe_post && !$is_own_post): ?>
+        <?php elseif (!$is_cafe_post && !$is_own_post && !$is_guest_card): ?>
             <form method="post" action="/chat/start_peer.php" class="ml-auto">
                 <input type="hidden" name="target_user_id" value="<?= (string) $post['author_user_id'] ?>">
                 <button type="submit" class="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-[11px] font-bold text-muted hover:border-accent hover:text-accent">
@@ -175,6 +178,12 @@ $is_saved     = !empty($post['saved_by_viewer']);
                 </div>
             <?php endforeach; ?>
         </div>
+        <?php if ($is_guest_card): ?>
+            <div class="mt-2.5 flex items-center justify-between rounded-xl border border-line bg-surface2 px-3 py-2 text-xs">
+                <span class="text-muted">Sign in to comment.</span>
+                <a href="/auth/login.php" class="rounded-full bg-accent px-3 py-1 font-bold text-white">Log in</a>
+            </div>
+        <?php else: ?>
         <form class="comment-form mt-2.5 flex items-center gap-2" data-post-id="<?= (string) $post['post_id'] ?>">
             <input type="text" placeholder="Add a comment…" maxlength="500"
                    class="comment-input flex-1 rounded-full border border-line bg-surface2 px-3.5 py-2 text-xs text-ink placeholder:text-muted focus:border-accent focus:outline-none">
@@ -182,5 +191,6 @@ $is_saved     = !empty($post['saved_by_viewer']);
                 <?php icon('paper-airplane', 'w-4 h-4'); ?>
             </button>
         </form>
+        <?php endif; ?>
     </div>
 </article>
