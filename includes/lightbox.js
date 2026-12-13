@@ -43,7 +43,7 @@
     // AJAX-loaded order fragments) without re-binding anything.
     document.addEventListener('click', function (e) {
         const img = e.target.closest('.lightbox-img');
-        if (!img) return;
+        if (!img || img.closest('.feed-post-card')) return;
         e.preventDefault();
         open(img.dataset.full || img.src);
     }, true);

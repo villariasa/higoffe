@@ -656,6 +656,7 @@
         if (!media) return;
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         const cardImgs = Array.from(card.querySelectorAll('.lightbox-img'));
         const imgIdx = Math.max(0, cardImgs.indexOf(media));
         openAtPost(String(card.dataset.postId || ''), imgIdx);
