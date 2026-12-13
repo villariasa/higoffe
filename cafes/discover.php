@@ -51,7 +51,7 @@ require_once __DIR__ . '/../includes/header.php';
             </a>
             <div class="flex items-center gap-2">
                 <a href="/auth/login.php" class="rounded-full border border-line px-4 py-1.5 text-xs font-bold text-ink hover:border-accent">Log in</a>
-                <a href="/auth/register.php" class="rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-white hover:opacity-95">Join Higoffe</a>
+                <a href="/auth/login.php?mode=signup" class="rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-white hover:opacity-95">Join Higoffe</a>
             </div>
         </div>
     </div>

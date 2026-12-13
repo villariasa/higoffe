@@ -514,6 +514,10 @@ require_once __DIR__ . '/../includes/header.php';
         }
     });
 
+    if (new URLSearchParams(window.location.search).get('mode') === 'signup') {
+        flipTo('signup', 'customer');
+    }
+
     const INFO = {
         privacy: {
             title: 'Privacy Policy',
