@@ -185,12 +185,12 @@
     document.getElementById('ms-cust-add')?.addEventListener('click', () => {
         if (!activeProduct) return;
         const sizeRadio = custSizes.querySelector('input[name="ms-size"]:checked');
-        const sizeId = sizeRadio ? parseInt(sizeRadio.value, 10) : null;
+        const sizeId = sizeRadio ? String(sizeRadio.value) : null;
         const sizeDelta = sizeRadio ? parseFloat(sizeRadio.dataset.delta || '0') : 0;
         const addonIds = [];
         let addonSum = 0;
         custAddons.querySelectorAll('.ms-addon-cb:checked').forEach(cb => {
-            addonIds.push(parseInt(cb.value, 10));
+            addonIds.push(String(cb.value));
             addonSum += parseFloat(cb.dataset.price || '0');
         });
         const unit = Number(activeProduct.base_price) + sizeDelta + addonSum;

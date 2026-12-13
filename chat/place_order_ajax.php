@@ -27,7 +27,7 @@ if (!is_array($raw)) {
     exit;
 }
 
-$conversation_id  = (int) ($raw['conversation_id'] ?? 0);
+$conversation_id  = trim((string) ($raw['conversation_id'] ?? ''));
 $fulfillment_type = ($raw['fulfillment_type'] ?? 'pickup') === 'delivery' ? 'delivery' : 'pickup';
 $delivery_address = trim((string) ($raw['delivery_address'] ?? ''));
 $raw_items        = is_array($raw['items'] ?? null) ? $raw['items'] : [];
@@ -63,10 +63,11 @@ $validated = [];
 $subtotal = 0.0;
 
 foreach ($raw_items as $entry) {
-    $pid = (int) ($entry['product_id'] ?? 0);
+    $pid = trim((string) ($entry['product_id'] ?? ''));
+    if ($pid === '') continue;
     $qty = max(1, min(50, (int) ($entry['quantity'] ?? 1)));
-    $sid = !empty($entry['size_id']) ? (string) $entry['size_id'] : null;
-    $aids = array_unique(array_filter(array_map('intval', is_array($entry['addon_ids'] ?? null) ? $entry['addon_ids'] : [])));
+    $sid = !empty($entry['size_id']) ? trim((string) $entry['size_id']) : null;
+    $aids = array_unique(array_filter(array_map(static fn($v) => trim((string) $v), is_array($entry['addon_ids'] ?? null) ? $entry['addon_ids'] : []), static fn($v) => $v !== ''));
 
     $product = $productModel->getById($pid);
     if (!$product || (string) $product['cafe_id'] !== $cafe_id || empty($product['is_available']) || !empty($product['is_deleted'])) {
