@@ -182,14 +182,17 @@ require_once __DIR__ . '/../includes/header.php';
                                     </span>
                                 </div>
                             <?php endif; ?>
-                            <div class="p-2.5">
-                                <div class="flex items-center justify-between gap-1.5">
-                                    <p class="truncate text-xs font-bold text-ink group-hover:text-accent"><?= htmlspecialchars($pc['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
-                                    <?php if ($pc_weekly > 0): ?>
-                                        <span class="shrink-0 text-[10px] font-bold text-accent"><?= $pc_weekly ?>/wk</span>
-                                    <?php endif; ?>
+                            <div class="flex items-center gap-2.5 p-2.5">
+                                <?php render_avatar($pc['logo_url'] ?? null, $pc['cafe_name'], 'w-8 h-8'); ?>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-1.5">
+                                        <p class="truncate text-xs font-bold text-ink group-hover:text-accent"><?= htmlspecialchars($pc['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                        <?php if ($pc_weekly > 0): ?>
+                                            <span class="shrink-0 text-[10px] font-bold text-accent"><?= $pc_weekly ?>/wk</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <p class="mt-0.5 line-clamp-1 text-[11px] text-muted"><?= htmlspecialchars(!empty($pc['description']) ? $pc['description'] : ($pc['address'] ?? 'Local café'), ENT_QUOTES, 'UTF-8') ?></p>
                                 </div>
-                                <p class="mt-0.5 line-clamp-1 text-[11px] text-muted"><?= htmlspecialchars(!empty($pc['description']) ? $pc['description'] : ($pc['address'] ?? 'Local café'), ENT_QUOTES, 'UTF-8') ?></p>
                             </div>
                         </a>
                     <?php endforeach; ?>

@@ -186,7 +186,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="p-4 sm:p-5 lg:px-6 lg:pt-5 lg:pb-4">
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div class="flex items-start gap-3.5 sm:gap-4 min-w-0">
-                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-line bg-surface2 shadow-sm sm:-mt-12 sm:h-20 sm:w-20 sm:border-4 sm:border-surface sm:shadow-md lg:-mt-14 lg:h-24 lg:w-24">
+                    <div class="relative z-10 h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-line bg-surface shadow-sm sm:-mt-12 sm:h-20 sm:w-20 sm:border-4 sm:border-surface sm:shadow-md lg:-mt-14 lg:h-24 lg:w-24">
                         <?php if (!empty($cafe['logo_url'])): ?>
                             <img src="<?= htmlspecialchars(Uploads::mediaUrl($cafe['logo_url']), ENT_QUOTES, 'UTF-8') ?>" alt="" class="h-full w-full object-cover">
                         <?php else: ?>

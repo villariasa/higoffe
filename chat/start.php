@@ -7,8 +7,13 @@ require_once __DIR__ . '/../models/Notification.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('customer');
 
-$cafe_id = (int) ($_POST['cafe_id'] ?? $_GET['cafe_id'] ?? 0);
-$product_id = (int) ($_POST['product_id'] ?? $_GET['product_id'] ?? 0);
+$cafe_id = trim((string) ($_POST['cafe_id'] ?? $_GET['cafe_id'] ?? ''));
+$product_id = trim((string) ($_POST['product_id'] ?? $_GET['product_id'] ?? ''));
+
+if ($cafe_id === '') {
+    header('Location: /cafes/discover.php');
+    exit;
+}
 
 $pdo = (new Database())->connect();
 $conversationModel = new Conversation($pdo);
