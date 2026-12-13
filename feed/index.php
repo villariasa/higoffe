@@ -147,7 +147,19 @@ require_once __DIR__ . '/../includes/header.php';
 
     <!-- Desktop Right Discovery Sidebar -->
     <aside class="no-scrollbar hidden space-y-4 self-start lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-16">
-        <?php $popular_cafes = array_slice($all_cafes ?? [], 0, 3); ?>
+        <?php
+        $popular_cafes = $all_cafes ?? [];
+        usort($popular_cafes, static function ($a, $b) {
+            $va = !empty($a['is_verified']) ? 1 : 0;
+            $vb = !empty($b['is_verified']) ? 1 : 0;
+            if ($va !== $vb) return $vb <=> $va;
+            $wa = (int) ($a['weekly_orders'] ?? 0);
+            $wb = (int) ($b['weekly_orders'] ?? 0);
+            if ($wa !== $wb) return $wb <=> $wa;
+            return (int) ($b['rating_count'] ?? 0) <=> (int) ($a['rating_count'] ?? 0);
+        });
+        $popular_cafes = array_slice($popular_cafes, 0, 3);
+        ?>
         <?php if (!empty($popular_cafes)): ?>
             <div class="rounded-2xl border border-line bg-surface p-4">
                 <div class="mb-3 flex items-center justify-between">
@@ -156,15 +168,27 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="space-y-3">
                     <?php foreach ($popular_cafes as $pc): ?>
-                        <?php $pc_img = !empty($pc['cover_url']) ? $pc['cover_url'] : ($pc['logo_url'] ?? ''); ?>
+                        <?php
+                        $pc_img = !empty($pc['cover_url']) ? $pc['cover_url'] : ($pc['logo_url'] ?? '');
+                        $pc_open = Cafe::isOpenNow($pc);
+                        $pc_weekly = (int) ($pc['weekly_orders'] ?? 0);
+                        ?>
                         <a href="/cafes/view.php?id=<?= (string) $pc['cafe_id'] ?>" class="group block overflow-hidden rounded-xl border border-line bg-surface2/50 transition hover:border-accent">
                             <?php if ($pc_img !== ''): ?>
-                                <div class="h-24 w-full overflow-hidden bg-surface2">
+                                <div class="relative h-24 w-full overflow-hidden bg-surface2">
                                     <img src="<?= htmlspecialchars(Uploads::mediaUrl($pc_img), ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]">
+                                    <span class="absolute right-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm <?= $pc_open['open'] ? 'bg-emerald-600 text-white' : 'bg-black/70 text-white' ?>">
+                                        <?= htmlspecialchars($pc_open['label'], ENT_QUOTES, 'UTF-8') ?>
+                                    </span>
                                 </div>
                             <?php endif; ?>
                             <div class="p-2.5">
-                                <p class="truncate text-xs font-bold text-ink group-hover:text-accent"><?= htmlspecialchars($pc['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <div class="flex items-center justify-between gap-1.5">
+                                    <p class="truncate text-xs font-bold text-ink group-hover:text-accent"><?= htmlspecialchars($pc['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                    <?php if ($pc_weekly > 0): ?>
+                                        <span class="shrink-0 text-[10px] font-bold text-accent"><?= $pc_weekly ?>/wk</span>
+                                    <?php endif; ?>
+                                </div>
                                 <p class="mt-0.5 line-clamp-1 text-[11px] text-muted"><?= htmlspecialchars(!empty($pc['description']) ? $pc['description'] : ($pc['address'] ?? 'Local café'), ENT_QUOTES, 'UTF-8') ?></p>
                             </div>
                         </a>

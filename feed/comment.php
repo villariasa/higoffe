@@ -37,8 +37,23 @@ if (!$post || !empty($post['is_deleted'])) {
 $commentModel = new PostComment($pdo);
 $commentModel->create($post_id, $user_id, $comment_text);
 
+$notifModel = new Notification($pdo);
 if ((string) $post['author_user_id'] !== $user_id) {
-    (new Notification($pdo))->create((string) $post['author_user_id'], $_SESSION['full_name'] . ' commented on your post.', '/feed/post.php?id=' . $post_id);
+    $notifModel->create((string) $post['author_user_id'], $_SESSION['full_name'] . ' commented on your post.', '/feed/post.php?id=' . $post_id);
+}
+
+// @mention notifications (match @Name against users.full_name)
+if (preg_match_all('/@([A-Za-z0-9_.\-]{2,40})/', $comment_text, $m)) {
+    $notified = [$user_id, (string) $post['author_user_id']];
+    $uStmt = $pdo->prepare("SELECT user_id FROM users WHERE LOWER(REPLACE(full_name, ' ', '')) = LOWER(:handle) OR LOWER(full_name) = LOWER(:raw) LIMIT 1");
+    foreach (array_unique($m[1]) as $handle) {
+        $uStmt->execute(['handle' => $handle, 'raw' => $handle]);
+        $targetUid = $uStmt->fetchColumn();
+        if ($targetUid && !in_array((string) $targetUid, $notified, true)) {
+            $notified[] = (string) $targetUid;
+            $notifModel->create((string) $targetUid, $_SESSION['full_name'] . ' mentioned you in a comment.', '/feed/post.php?id=' . $post_id);
+        }
+    }
 }
 
 echo json_encode([

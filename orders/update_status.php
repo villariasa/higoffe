@@ -5,6 +5,7 @@ require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../models/Message.php';
 require_once __DIR__ . '/../models/Conversation.php';
 require_once __DIR__ . '/../models/Notification.php';
+require_once __DIR__ . '/../models/CafePassport.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_role('seller');
 
@@ -52,6 +53,17 @@ if ($order && $cafe && (string) $order['cafe_id'] === (string) $cafe['cafe_id'])
         if (isset($chatBubbles[$to_label])) {
             $mid = (new Message($pdo))->createSystem((string) $order['conversation_id'], (string) $_SESSION['user_id'], $chatBubbles[$to_label]);
             (new Conversation($pdo))->touchLastMessageAt((string) $order['conversation_id'], $mid);
+        }
+
+        if ($to_label === 'Completed') {
+            $stampRes = (new CafePassport($pdo))->awardVisit((string) $order['customer_user_id'], (string) $cafe['cafe_id']);
+            if (!empty($stampRes['reward_unlocked'])) {
+                (new Notification($pdo))->create(
+                    (string) $order['customer_user_id'],
+                    "Stamp card complete at {$cafe['cafe_name']}! Reward unlocked: {$stampRes['reward_label']}.",
+                    '/cafes/view.php?id=' . (string) $cafe['cafe_id']
+                );
+            }
         }
     }
 }

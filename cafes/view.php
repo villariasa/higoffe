@@ -9,7 +9,9 @@ require_once __DIR__ . '/../models/PostComment.php';
 require_once __DIR__ . '/../models/Follow.php';
 require_once __DIR__ . '/../models/CafeReview.php';
 require_once __DIR__ . '/../models/Notification.php';
-require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../models/CafePassport.php';
+require_once __DIR__ . '/../includes/session_bootstrap.php';
+higoffe_session_start();
 require_once __DIR__ . '/../includes/components.php';
 
 $cafe_id = trim((string) ($_GET['id'] ?? ''));
@@ -23,17 +25,27 @@ if (!$cafe) {
     exit;
 }
 
-$is_customer = $_SESSION['role'] === 'customer';
+$viewer_id = (!empty($_SESSION['user_id']) && !ctype_digit((string) $_SESSION['user_id'])) ? (string) $_SESSION['user_id'] : '';
+$is_guest = $viewer_id === '';
+$is_customer = !$is_guest && ($_SESSION['role'] ?? '') === 'customer';
+
+$passportModel = new CafePassport($pdo);
 
 if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_follow') {
     $followModel = new Follow($pdo);
-    $followModel->toggle((string) $_SESSION['user_id'], $cafe_id);
+    $followModel->toggle($viewer_id, $cafe_id);
+    header("Location: /cafes/view.php?id={$cafe_id}");
+    exit;
+}
+
+if (!$is_guest && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_bookmark') {
+    $passportModel->toggleBookmark($viewer_id, $cafe_id);
     header("Location: /cafes/view.php?id={$cafe_id}");
     exit;
 }
 
 $reviewModel = new CafeReview($pdo);
-$can_review = $is_customer && $reviewModel->canReview((string) $_SESSION['user_id'], $cafe_id);
+$can_review = $is_customer && $reviewModel->canReview($viewer_id, $cafe_id);
 $review_error = '';
 
 if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'submit_review') {
@@ -44,8 +56,8 @@ if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?
     } elseif ($rating < 1 || $rating > 5) {
         $review_error = 'Pick a rating from 1 to 5.';
     } else {
-        $reviewModel->upsert($cafe_id, (string) $_SESSION['user_id'], $rating, $review_text);
-        if ((string) $cafe['owner_user_id'] !== (string) $_SESSION['user_id']) {
+        $reviewModel->upsert($cafe_id, $viewer_id, $rating, $review_text);
+        if ((string) $cafe['owner_user_id'] !== $viewer_id) {
             (new Notification($pdo))->create(
                 (string) $cafe['owner_user_id'],
                 $_SESSION['full_name'] . ' left a ' . $rating . '-star review on ' . $cafe['cafe_name'] . '.',
@@ -58,13 +70,13 @@ if ($is_customer && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?
 }
 
 $reviews = $reviewModel->getForCafe($cafe_id);
-$own_review = $is_customer ? $reviewModel->getOwn($cafe_id, (string) $_SESSION['user_id']) : null;
+$own_review = $is_customer ? $reviewModel->getOwn($cafe_id, $viewer_id) : null;
 
 $productModel = new Product($pdo);
-$products = $productModel->getAvailableByCafe($cafe_id, (string) $_SESSION['user_id']);
+$products = $productModel->getAvailableByCafe($cafe_id, $viewer_id);
 
 $postModel = new Post($pdo);
-$posts = $postModel->getFeed((string) $_SESSION['user_id'], $cafe_id, null, 50);
+$posts = $postModel->getFeed($viewer_id, $cafe_id, null, 50);
 $post_ids = array_column($posts, 'post_id');
 $images_by_post   = (new PostImage($pdo))->getForPosts($post_ids);
 $comments_by_post = (new PostComment($pdo))->getForPosts($post_ids);
@@ -78,8 +90,13 @@ $follower_count = (int) $follower_stmt->fetchColumn();
 $is_following = false;
 if ($is_customer) {
     $followModel = new Follow($pdo);
-    $is_following = $followModel->isFollowing((string) $_SESSION['user_id'], $cafe_id);
+    $is_following = $followModel->isFollowing($viewer_id, $cafe_id);
 }
+$is_bookmarked = !$is_guest && $passportModel->isBookmarked($viewer_id, $cafe_id);
+$cafe_stamp    = $is_customer ? $passportModel->getStampForCafe($viewer_id, $cafe_id) : null;
+$open_info     = Cafe::isOpenNow($cafe);
+$cafe_amenities = Cafe::parseAmenities($cafe['amenities'] ?? '');
+$weekly_orders = (int) ($cafe['weekly_orders'] ?? 0);
 
 $raw_lat = $_GET['lat'] ?? $_COOKIE['higoffe_lat'] ?? null;
 $raw_lng = $_GET['lng'] ?? $_COOKIE['higoffe_lng'] ?? null;
@@ -133,8 +150,13 @@ if (!in_array($initial_tab, ['posts', 'menu', 'sips', 'reviews'], true)) {
     $initial_tab = 'posts';
 }
 
+$page_title = (string) $cafe['cafe_name'];
+$og_title = (string) $cafe['cafe_name'] . ' · Higoffe';
+$og_description = !empty($cafe['description']) ? (string) $cafe['description'] : 'Explore menu, vibes, and reviews on Higoffe.';
+$og_image = !empty($cafe['cover_url']) ? Uploads::mediaUrl((string) $cafe['cover_url']) : (!empty($cafe['logo_url']) ? Uploads::mediaUrl((string) $cafe['logo_url']) : '');
 $wants_location = true;
 $no_shell = true;
+$full_width = $is_guest;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -184,13 +206,29 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php icon('check-badge-solid', 'w-3.5 h-3.5 text-accent'); ?> Verified
                                 </span>
                             <?php endif; ?>
+                            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold <?= $open_info['open'] ? 'bg-emerald-500/15 text-emerald-600' : 'bg-surface2 text-muted' ?>">
+                                <span class="h-1.5 w-1.5 rounded-full <?= $open_info['open'] ? 'bg-emerald-500' : 'bg-muted' ?>"></span>
+                                <?= htmlspecialchars($open_info['label'], ENT_QUOTES, 'UTF-8') ?> &middot; <?= htmlspecialchars($open_info['hours'], ENT_QUOTES, 'UTF-8') ?>
+                            </span>
                         </div>
                         <p class="mt-0.5 text-xs font-semibold text-muted">
                             <?= $follower_count ?> follower<?= $follower_count === 1 ? '' : 's' ?>
                             <?php if (!empty($cafe['rating_count'])): ?>
                                 &middot; <?= number_format((float) $cafe['rating_avg'], 1) ?> (<?= (int) $cafe['rating_count'] ?> review<?= (int) $cafe['rating_count'] === 1 ? '' : 's' ?>)
                             <?php endif; ?>
+                            <?php if ($weekly_orders > 0): ?>
+                                &middot; <span class="text-accent"><?= $weekly_orders ?> order<?= $weekly_orders === 1 ? '' : 's' ?> this week</span>
+                            <?php endif; ?>
                         </p>
+                        <?php if (!empty($cafe_amenities)): ?>
+                            <div class="mt-1.5 flex flex-wrap gap-1.5">
+                                <?php foreach ($cafe_amenities as $ak): ?>
+                                    <?php if (isset(Cafe::AMENITY_LABELS[$ak])): ?>
+                                        <span class="rounded-full border border-line bg-surface2 px-2.5 py-0.5 text-[11px] font-semibold text-ink"><?= htmlspecialchars(Cafe::AMENITY_LABELS[$ak], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <?php endif; ?>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                         <?php if (!empty($cafe['description'])): ?>
                             <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted sm:text-sm">
                                 <?= nl2br(htmlspecialchars($cafe['description'], ENT_QUOTES, 'UTF-8')) ?>
@@ -200,8 +238,13 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                 <!-- Actions -->
-                <div class="flex items-center gap-2 shrink-0">
-                    <?php if ($is_customer): ?>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <?php if ($is_guest): ?>
+                        <a href="/auth/login.php"
+                           class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-accent px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95">
+                            Sign in to Order
+                        </a>
+                    <?php elseif ($is_customer): ?>
                         <form method="post" action="/chat/start.php" class="flex-1 sm:flex-initial">
                             <input type="hidden" name="cafe_id" value="<?= $cafe_id ?>">
                             <button type="submit"
@@ -218,6 +261,23 @@ require_once __DIR__ . '/../includes/header.php';
                             </button>
                         </form>
                     <?php endif; ?>
+                    <?php if (!$is_guest): ?>
+                        <form method="post" class="shrink-0">
+                            <input type="hidden" name="action" value="toggle_bookmark">
+                            <button type="submit" title="Save to Want to Try bucket list"
+                                    class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-3.5 py-2.5 text-xs font-bold transition <?= $is_bookmarked ? 'border-accent bg-accent/15 text-accent' : 'border-line text-muted hover:border-accent hover:text-ink' ?>">
+                                <?php icon($is_bookmarked ? 'bookmark-solid' : 'bookmark', 'w-3.5 h-3.5'); ?>
+                                <span><?= $is_bookmarked ? 'Saved' : 'Want to Try' ?></span>
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                    <button type="button" id="copy-coffee-run-btn"
+                            data-run-url="/cafes/view.php?id=<?= htmlspecialchars($cafe_id, ENT_QUOTES, 'UTF-8') ?>&tab=menu"
+                            class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line px-3.5 py-2.5 text-xs font-bold text-ink hover:border-accent">
+                        <?php icon('share', 'w-3.5 h-3.5'); ?>
+                        <span>Coffee Run</span>
+                    </button>
+                    <?php if (!$is_guest): ?>
                     <form method="post" action="/reports/submit.php" class="report-form shrink-0">
                         <input type="hidden" name="target_type" value="cafe">
                         <input type="hidden" name="target_id" value="<?= $cafe_id ?>">
@@ -228,8 +288,46 @@ require_once __DIR__ . '/../includes/header.php';
                             Report
                         </button>
                     </form>
+                    <?php endif; ?>
                 </div>
             </div>
+
+            <?php if ($is_customer): ?>
+                <?php
+                $s_goal = max(2, (int) ($cafe['stamp_goal'] ?? 5));
+                $s_cur = $cafe_stamp ? (int) $cafe_stamp['stamps_count'] : 0;
+                $s_rew = $cafe_stamp ? (int) $cafe_stamp['rewards_earned'] : 0;
+                $s_label = (string) ($cafe['stamp_reward'] ?? 'Free Signature Drink');
+                ?>
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface2/70 px-4 py-3">
+                    <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-ink">
+                            Stamp Card: <?= $s_cur ?> / <?= $s_goal ?> stamps
+                            <?php if ($s_rew > 0): ?>
+                                <span class="ml-1.5 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold text-white"><?= $s_rew ?> reward<?= $s_rew === 1 ? '' : 's' ?> unlocked!</span>
+                            <?php endif; ?>
+                        </p>
+                        <p class="text-[11px] text-muted">Complete <?= $s_goal ?> orders here to earn: <span class="font-bold text-ink"><?= htmlspecialchars($s_label, ENT_QUOTES, 'UTF-8') ?></span></p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <?php for ($si = 1; $si <= $s_goal; $si++): ?>
+                            <span class="flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold <?= $si <= $s_cur ? 'border-accent bg-accent text-white' : 'border-line bg-surface text-muted' ?>">
+                                <?= $si <= $s_cur ? '✓' : $si ?>
+                            </span>
+                        <?php endfor; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+            <script>
+            document.getElementById('copy-coffee-run-btn')?.addEventListener('click', function () {
+                const url = window.location.origin + this.dataset.runUrl;
+                navigator.clipboard?.writeText(url).then(() => {
+                    window.higoffeToast && window.higoffeToast('Coffee Run link copied — share it in friend chat!', 'success');
+                }).catch(() => {
+                    prompt('Share this Coffee Run link:', url);
+                });
+            });
+            </script>
         </div>
 
         <!-- Page Tabs -->

@@ -40,6 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $final_address = mb_substr($final_address, 0, 255);
     }
 
+    $amenities_in  = is_array($_POST['amenities'] ?? null) ? $_POST['amenities'] : [];
+    $open_time_in  = preg_match('/^\d{2}:\d{2}$/', (string) ($_POST['open_time'] ?? '')) ? (string) $_POST['open_time'] : '08:00';
+    $close_time_in = preg_match('/^\d{2}:\d{2}$/', (string) ($_POST['close_time'] ?? '')) ? (string) $_POST['close_time'] : '22:00';
+    $ov_raw        = (string) ($_POST['is_open_override'] ?? '');
+    $override_in   = $ov_raw === 'open' ? true : ($ov_raw === 'closed' ? false : null);
+    $stamp_goal_in = max(2, min(20, (int) ($_POST['stamp_goal'] ?? 5)));
+    $stamp_rew_in  = trim((string) ($_POST['stamp_reward'] ?? 'Free Signature Drink'));
+
     if ($cafe_name === '') {
         $error = 'Café name is required.';
     } elseif (mb_strlen($cafe_name) > 150) {
@@ -52,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Invalid image URL.';
     } elseif ($cafe) {
         $cafeModel->update((string) $cafe['cafe_id'], $cafe_name, $description, $final_address, $logo_url, $cover_url, $latitude, $longitude);
+        $cafeModel->updateStorefrontMeta((string) $cafe['cafe_id'], $amenities_in, $open_time_in, $close_time_in, $override_in, $stamp_goal_in, $stamp_rew_in);
         $cafe = $cafeModel->getByOwner((string) $_SESSION['user_id']);
         $saved = true;
     } else {
@@ -59,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($logo_url !== '' || $cover_url !== '') {
             $cafeModel->update((string) $cafe_id, $cafe_name, $description, $final_address, $logo_url, $cover_url, $latitude, $longitude);
         }
+        $cafeModel->updateStorefrontMeta((string) $cafe_id, $amenities_in, $open_time_in, $close_time_in, $override_in, $stamp_goal_in, $stamp_rew_in);
         $cafe = $cafeModel->getById((string) $cafe_id);
         $saved = true;
     }
@@ -211,6 +221,66 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="address" id="input-address" value="<?= htmlspecialchars($cafe['address'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="latitude" id="input-lat" value="<?= htmlspecialchars($cafe['latitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
             <input type="hidden" name="longitude" id="input-lng" value="<?= htmlspecialchars($cafe['longitude'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+        </section>
+
+        <?php
+        $cur_amenities = Cafe::parseAmenities($cafe['amenities'] ?? '');
+        $cur_open = $cafe['open_time'] ?? '08:00';
+        $cur_close = $cafe['close_time'] ?? '22:00';
+        $ov = $cafe['is_open_override'] ?? null;
+        $cur_ov = ($ov === true || $ov === 't' || $ov === 'true') ? 'open' : (($ov === false || $ov === 'f' || $ov === 'false') ? 'closed' : '');
+        $cur_goal = (int) ($cafe['stamp_goal'] ?? 5);
+        $cur_rew = (string) ($cafe['stamp_reward'] ?? 'Free Signature Drink');
+        ?>
+        <!-- Vibes, Operating Hours & Loyalty Stamp Card -->
+        <section class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm space-y-4">
+            <div class="border-b border-stone-100 pb-3">
+                <h2 class="text-sm font-black text-stone-900">Vibes, Hours &amp; Loyalty Stamp Card</h2>
+                <p class="mt-0.5 text-xs text-stone-500">Help customers discover your café and reward repeat visits.</p>
+            </div>
+
+            <div>
+                <p class="mb-2 text-xs font-bold text-stone-700">Café Vibes &amp; Amenities</p>
+                <div class="flex flex-wrap gap-2">
+                    <?php foreach (Cafe::AMENITY_LABELS as $ak => $alabel): ?>
+                        <?php $checked = in_array($ak, $cur_amenities, true); ?>
+                        <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-200 bg-cream px-3 py-1.5 text-xs font-semibold text-stone-700 hover:border-accent">
+                            <input type="checkbox" name="amenities[]" value="<?= htmlspecialchars($ak, ENT_QUOTES, 'UTF-8') ?>" <?= $checked ? 'checked' : '' ?> class="h-3.5 w-3.5 accent-accent">
+                            <span><?= htmlspecialchars($alabel, ENT_QUOTES, 'UTF-8') ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-stone-700">Opens at</label>
+                    <input type="time" name="open_time" value="<?= htmlspecialchars($cur_open, ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm text-stone-900">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-stone-700">Closes at</label>
+                    <input type="time" name="close_time" value="<?= htmlspecialchars($cur_close, ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm text-stone-900">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-stone-700">Status Override</label>
+                    <select name="is_open_override" class="w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm text-stone-900">
+                        <option value="" <?= $cur_ov === '' ? 'selected' : '' ?>>Auto (use hours)</option>
+                        <option value="open" <?= $cur_ov === 'open' ? 'selected' : '' ?>>Force Open</option>
+                        <option value="closed" <?= $cur_ov === 'closed' ? 'selected' : '' ?>>Force Closed</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-stone-700">Stamp Card Goal (orders)</label>
+                    <input type="number" name="stamp_goal" min="2" max="20" value="<?= $cur_goal ?>" class="w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm text-stone-900">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-stone-700">Stamp Reward</label>
+                    <input type="text" name="stamp_reward" maxlength="120" value="<?= htmlspecialchars($cur_rew, ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-stone-200 bg-cream p-2.5 text-sm text-stone-900">
+                </div>
+            </div>
         </section>
 
         <!-- Sticky Bottom Save Bar -->

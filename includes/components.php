@@ -91,6 +91,9 @@ function render_cafe_card_h(array $cafe): void {
 
 // Full-width list/grid café card (Explore results).
 function render_cafe_card_list(array $cafe): void {
+    $open_info = class_exists('Cafe') ? Cafe::isOpenNow($cafe) : ['open' => true, 'label' => 'Open now'];
+    $amenities = class_exists('Cafe') ? array_slice(Cafe::parseAmenities($cafe['amenities'] ?? ''), 0, 3) : [];
+    $weekly    = (int) ($cafe['weekly_orders'] ?? 0);
     ?>
     <a href="/cafes/view.php?id=<?= (string) $cafe['cafe_id'] ?>" class="flex gap-3 bg-white px-4 py-3 active:bg-stone-50 lg:rounded-2xl lg:border lg:border-stone-100 lg:transition-shadow lg:hover:shadow-md">
         <div class="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-stone-200">
@@ -103,23 +106,42 @@ function render_cafe_card_list(array $cafe): void {
             <?php endif; ?>
         </div>
         <div class="min-w-0 flex-1">
-            <p class="flex items-center gap-1 truncate text-sm font-semibold text-stone-900">
-                <span class="truncate"><?= htmlspecialchars($cafe['cafe_name'], ENT_QUOTES, 'UTF-8') ?></span>
-                <?php if (!empty($cafe['is_verified'])): ?><?php icon('check-badge-solid', 'w-4 h-4 shrink-0 text-accent'); ?><?php endif; ?>
-            </p>
-            <?php if (!empty($cafe['rating_count'])): ?>
-                <p class="mt-0.5 flex items-center gap-0.5 text-[11px] font-bold text-stone-700">
-                    <?php icon('star-solid', 'w-3 h-3 text-amber-400'); ?>
-                    <?= number_format((float) $cafe['rating_avg'], 1) ?>
-                    <span class="font-normal text-stone-400">(<?= (int) $cafe['rating_count'] ?> reviews)</span>
+            <div class="flex items-center justify-between gap-2">
+                <p class="flex min-w-0 items-center gap-1 truncate text-sm font-semibold text-stone-900">
+                    <span class="truncate"><?= htmlspecialchars($cafe['cafe_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <?php if (!empty($cafe['is_verified'])): ?><?php icon('check-badge-solid', 'w-4 h-4 shrink-0 text-accent'); ?><?php endif; ?>
                 </p>
-            <?php endif; ?>
+                <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold <?= $open_info['open'] ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500' ?>">
+                    <?= htmlspecialchars($open_info['label'], ENT_QUOTES, 'UTF-8') ?>
+                </span>
+            </div>
+            <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px]">
+                <?php if (!empty($cafe['rating_count'])): ?>
+                    <span class="flex items-center gap-0.5 font-bold text-stone-700">
+                        <?php icon('star-solid', 'w-3 h-3 text-amber-400'); ?>
+                        <?= number_format((float) $cafe['rating_avg'], 1) ?>
+                        <span class="font-normal text-stone-400">(<?= (int) $cafe['rating_count'] ?>)</span>
+                    </span>
+                <?php endif; ?>
+                <?php if ($weekly > 0): ?>
+                    <span class="font-semibold text-accent"><?= $weekly ?> ordered this week</span>
+                <?php endif; ?>
+            </div>
             <p class="mt-0.5 line-clamp-1 text-xs text-stone-500"><?= htmlspecialchars($cafe['description'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
             <p class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-stone-400">
                 <?php if (!empty($cafe['address'])): ?><?php icon('map-pin', 'w-3 h-3 shrink-0'); ?><?= htmlspecialchars($cafe['address'], ENT_QUOTES, 'UTF-8') ?><?php endif; ?>
             </p>
+            <?php if (!empty($amenities)): ?>
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                    <?php foreach ($amenities as $ak): ?>
+                        <?php if (isset(Cafe::AMENITY_LABELS[$ak])): ?>
+                            <span class="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600"><?= htmlspecialchars(Cafe::AMENITY_LABELS[$ak], ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
             <?php if (isset($cafe['distance_km'])): ?>
-                <p class="text-[11px] font-semibold text-accent"><?= number_format((float) $cafe['distance_km'], 1) ?> km away</p>
+                <p class="mt-0.5 text-[11px] font-semibold text-accent"><?= number_format((float) $cafe['distance_km'], 1) ?> km away</p>
             <?php endif; ?>
         </div>
     </a>

@@ -105,7 +105,20 @@ if ($is_app_user && isset($pdo) && $pdo instanceof PDO) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Higoffe</title>
+    <title><?= !empty($page_title) ? htmlspecialchars($page_title . ' · Higoffe', ENT_QUOTES, 'UTF-8') : 'Higoffe' ?></title>
+    <?php
+    $og_t = $og_title ?? ($page_title ? $page_title . ' · Higoffe' : 'Higoffe — Local Café Community & Ordering');
+    $og_d = $og_description ?? 'Explore local cafés, share coffee moments, and order directly on Higoffe.';
+    $og_img = $og_image ?? '';
+    ?>
+    <meta property="og:site_name" content="Higoffe">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<?= htmlspecialchars($og_t, ENT_QUOTES, 'UTF-8') ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($og_d, ENT_QUOTES, 'UTF-8') ?>">
+    <?php if ($og_img !== ''): ?>
+        <meta property="og:image" content="<?= htmlspecialchars($og_img, ENT_QUOTES, 'UTF-8') ?>">
+        <meta name="twitter:card" content="summary_large_image">
+    <?php endif; ?>
     <!-- No-flash theme initializer: defaults to system preference, respects saved user choice -->
     <script>
     (function () {

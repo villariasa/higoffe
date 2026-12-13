@@ -139,6 +139,10 @@ require_once __DIR__ . '/../includes/header.php';
                         class="inline-flex items-center rounded-full border border-stone-300 bg-white px-5 py-3 text-xs font-bold text-stone-700 hover:border-coffee hover:text-coffee transition">
                     Register your café
                 </button>
+                <a href="/cafes/discover.php"
+                   class="inline-flex items-center rounded-full px-3 py-3 text-xs font-bold text-accent hover:underline">
+                    Explore cafés &rarr;
+                </a>
             </div>
             <div class="flex items-center gap-3 pt-1">
                 <div class="flex -space-x-2">

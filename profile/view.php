@@ -4,6 +4,7 @@ require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../models/UserFollow.php';
 require_once __DIR__ . '/../models/Post.php';
 require_once __DIR__ . '/../models/PostImage.php';
+require_once __DIR__ . '/../models/CafePassport.php';
 require_once __DIR__ . '/../includes/auth_check.php';
 require_once __DIR__ . '/../includes/components.php';
 
@@ -36,6 +37,31 @@ $following_count = $userFollowModel->countFollowing($profile_user_id);
 $postModel = new Post($pdo);
 $posts = $postModel->getFeed($viewer_id, null, $profile_user_id);
 $images_by_post = (new PostImage($pdo))->getForPosts(array_column($posts, 'post_id'));
+
+$passportModel = new CafePassport($pdo);
+$passport_stamps = $passportModel->getPassportForUser($profile_user_id);
+$bucket_list     = $is_own ? $passportModel->getBookmarks($profile_user_id) : [];
+
+$saved_posts = [];
+if ($is_own) {
+    $spStmt = $pdo->prepare("
+        SELECT p.*, c.cafe_name, u.full_name AS author_name
+        FROM post_saves ps
+        JOIN posts p ON p.post_id = ps.post_id AND NOT p.is_deleted
+        LEFT JOIN cafes c ON c.cafe_id = p.cafe_id
+        JOIN users u ON u.user_id = p.author_user_id
+        WHERE ps.user_id = :u
+        ORDER BY ps.created_at DESC
+        LIMIT 30
+    ");
+    $spStmt->execute(['u' => $profile_user_id]);
+    $saved_posts = $spStmt->fetchAll();
+}
+
+$ptab = (string) ($_GET['tab'] ?? 'posts');
+if (!in_array($ptab, ['posts', 'passport', 'bucket', 'saved'], true)) {
+    $ptab = 'posts';
+}
 
 if (!$is_own) {
     $page_title = $profile_user['full_name'];
@@ -92,6 +118,92 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<!-- Profile Tabs -->
+<div class="mt-3 flex gap-1.5 overflow-x-auto px-4 lg:mx-auto lg:max-w-xl lg:px-0">
+    <a href="/profile/view.php?id=<?= urlencode($profile_user_id) ?>&tab=posts"
+       class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold <?= $ptab === 'posts' ? 'bg-accent text-white' : 'border border-line bg-surface text-muted' ?>">
+        Posts (<?= count($posts) ?>)
+    </a>
+    <a href="/profile/view.php?id=<?= urlencode($profile_user_id) ?>&tab=passport"
+       class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold <?= $ptab === 'passport' ? 'bg-accent text-white' : 'border border-line bg-surface text-muted' ?>">
+        Coffee Passport (<?= count($passport_stamps) ?>)
+    </a>
+    <?php if ($is_own): ?>
+        <a href="/profile/view.php?id=<?= urlencode($profile_user_id) ?>&tab=bucket"
+           class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold <?= $ptab === 'bucket' ? 'bg-accent text-white' : 'border border-line bg-surface text-muted' ?>">
+            Want to Try (<?= count($bucket_list) ?>)
+        </a>
+        <a href="/profile/view.php?id=<?= urlencode($profile_user_id) ?>&tab=saved"
+           class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold <?= $ptab === 'saved' ? 'bg-accent text-white' : 'border border-line bg-surface text-muted' ?>">
+            Saved Posts (<?= count($saved_posts) ?>)
+        </a>
+    <?php endif; ?>
+</div>
+
+<?php if ($ptab === 'passport'): ?>
+    <section class="mt-3 px-4 lg:mx-auto lg:max-w-xl lg:px-0">
+        <?php if (empty($passport_stamps)): ?>
+            <?php render_empty_state('storefront', 'No café stamps yet', 'Complete an order at any café to earn your first Coffee Passport badge.'); ?>
+        <?php else: ?>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <?php foreach ($passport_stamps as $st): ?>
+                    <?php
+                    $g = max(2, (int) ($st['stamp_goal'] ?? 5));
+                    $cur = (int) ($st['stamps_count'] ?? 0);
+                    ?>
+                    <a href="/cafes/view.php?id=<?= (string) $st['cafe_id'] ?>" class="block rounded-2xl border border-line bg-surface p-4 transition hover:border-accent">
+                        <div class="flex items-center gap-3">
+                            <?php render_avatar($st['logo_url'] ?? null, $st['cafe_name'], 'w-11 h-11'); ?>
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-bold text-ink"><?= htmlspecialchars($st['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                                <p class="text-[11px] font-semibold text-accent"><?= (int) $st['visits_count'] ?> visit<?= (int) $st['visits_count'] === 1 ? '' : 's' ?> &middot; <?= $cur ?>/<?= $g ?> stamps</p>
+                            </div>
+                        </div>
+                        <?php if ((int) $st['rewards_earned'] > 0): ?>
+                            <span class="mt-2 inline-block rounded-full bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold text-accent">
+                                <?= (int) $st['rewards_earned'] ?> reward<?= (int) $st['rewards_earned'] === 1 ? '' : 's' ?> unlocked: <?= htmlspecialchars($st['stamp_reward'] ?? 'Free Drink', ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php elseif ($ptab === 'bucket' && $is_own): ?>
+    <section class="mt-3 px-4 lg:mx-auto lg:max-w-xl lg:px-0">
+        <?php if (empty($bucket_list)): ?>
+            <?php render_empty_state('bookmark', 'Bucket list is empty', 'Tap "Want to Try" on any café storefront to save spots for later.'); ?>
+        <?php else: ?>
+            <div class="space-y-2.5">
+                <?php foreach ($bucket_list as $bc): ?>
+                    <a href="/cafes/view.php?id=<?= (string) $bc['cafe_id'] ?>" class="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 transition hover:border-accent">
+                        <?php render_avatar($bc['logo_url'] ?? null, $bc['cafe_name'], 'w-11 h-11'); ?>
+                        <div class="min-w-0 flex-1">
+                            <p class="truncate text-sm font-bold text-ink"><?= htmlspecialchars($bc['cafe_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                            <p class="truncate text-xs text-muted"><?= htmlspecialchars($bc['address'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+                        </div>
+                        <span class="shrink-0 text-xs font-bold text-accent">Visit &rarr;</span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php elseif ($ptab === 'saved' && $is_own): ?>
+    <section class="mt-3 px-4 lg:mx-auto lg:max-w-xl lg:px-0">
+        <?php if (empty($saved_posts)): ?>
+            <?php render_empty_state('bookmark', 'No saved posts yet', 'Bookmark posts on the feed to revisit them here.'); ?>
+        <?php else: ?>
+            <div class="space-y-2.5">
+                <?php foreach ($saved_posts as $sp): ?>
+                    <a href="/feed/post.php?id=<?= (string) $sp['post_id'] ?>" class="block rounded-2xl border border-line bg-surface p-4 transition hover:border-accent">
+                        <p class="text-xs font-bold text-ink"><?= htmlspecialchars(!empty($sp['cafe_name']) ? $sp['cafe_name'] : $sp['author_name'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="mt-1 line-clamp-2 text-sm text-muted"><?= htmlspecialchars($sp['caption'] ?? '', ENT_QUOTES, 'UTF-8') ?></p>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php else: ?>
 <!-- Posts -->
 <section class="mt-3 lg:mx-auto lg:max-w-xl">
     <?php if (empty($posts)): ?>
@@ -122,4 +234,5 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

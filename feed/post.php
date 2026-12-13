@@ -3,17 +3,20 @@ require_once __DIR__ . '/../config/Database.php';
 require_once __DIR__ . '/../models/Post.php';
 require_once __DIR__ . '/../models/PostImage.php';
 require_once __DIR__ . '/../models/PostComment.php';
-require_once __DIR__ . '/../includes/auth_check.php';
+require_once __DIR__ . '/../includes/session_bootstrap.php';
+higoffe_session_start();
 require_once __DIR__ . '/../includes/components.php';
 
 $post_id = trim((string) ($_GET['id'] ?? ''));
+$viewer_id = (!empty($_SESSION['user_id']) && !ctype_digit((string) $_SESSION['user_id'])) ? (string) $_SESSION['user_id'] : '';
+$is_guest = $viewer_id === '';
 
 $pdo = (new Database())->connect();
 $postModel = new Post($pdo);
-$post = $postModel->getByIdWithMeta((string) $_SESSION['user_id'], $post_id);
+$post = $postModel->getByIdWithMeta($viewer_id, $post_id);
 
 if (!$post) {
-    header("Location: /feed/index.php");
+    header("Location: " . ($is_guest ? '/auth/login.php' : '/feed/index.php'));
     exit;
 }
 
@@ -22,8 +25,14 @@ $comments = $commentModel->getForPost($post_id);
 $is_cafe_post = !empty($post['cafe_id']);
 $post_images = (new PostImage($pdo))->getForPost($post_id);
 
-$page_title = 'Post';
-$back_url = '/feed/index.php';
+$author_label = $is_cafe_post ? (string) $post['cafe_name'] : (string) $post['author_name'];
+$page_title = $author_label . ' on Higoffe';
+$og_title = $author_label . ' on Higoffe';
+$og_description = !empty($post['caption']) ? mb_substr((string) $post['caption'], 0, 160) : 'View this coffee moment on Higoffe.';
+$first_img = !empty($post_images) ? (string) $post_images[0]['image_url'] : (string) ($post['image_url'] ?? '');
+$og_image = $first_img !== '' ? Uploads::mediaUrl($first_img) : '';
+$back_url = $is_guest ? '/cafes/discover.php' : '/feed/index.php';
+$full_width = $is_guest;
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -94,10 +103,17 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="text-[13px] text-stone-400">No comments yet — be the first.</p>
             <?php endif; ?>
         </div>
+        <?php if ($is_guest): ?>
+            <div class="mt-3 flex items-center justify-between rounded-xl border border-line bg-surface2 px-3.5 py-2.5 text-xs">
+                <span class="text-muted">Sign in to like or leave a comment.</span>
+                <a href="/auth/login.php" class="rounded-full bg-accent px-3.5 py-1.5 font-bold text-white hover:opacity-95">Log in</a>
+            </div>
+        <?php else: ?>
         <form class="comment-form mt-2 flex gap-2" data-post-id="<?= (string) $post['post_id'] ?>">
-            <input type="text" placeholder="Add a comment..." maxlength="500" class="comment-input flex-1 rounded-full border border-stone-200 bg-cream px-3 py-1.5 text-[13px] focus:border-coffee focus:outline-none">
+            <input type="text" placeholder="Add a comment... (tip: @name to mention)" maxlength="500" class="comment-input flex-1 rounded-full border border-stone-200 bg-cream px-3 py-1.5 text-[13px] focus:border-coffee focus:outline-none">
             <button type="submit" aria-label="Send comment" class="text-accent"><?php icon('paper-airplane', 'w-5 h-5'); ?></button>
         </form>
+        <?php endif; ?>
     </article>
 </div>
 
