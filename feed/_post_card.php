@@ -104,7 +104,7 @@ $is_saved     = !empty($post['saved_by_viewer']);
                 <p class="caption-full hidden whitespace-pre-wrap"><?= htmlspecialchars($caption, ENT_QUOTES, 'UTF-8') ?>
                     <button type="button" class="see-less-btn ml-1 text-xs font-bold text-muted hover:underline">See less</button>
                 </p>
-            <?php elseif (!$is_guest_card): ?>
+            <?php else: ?>
                 <p class="whitespace-pre-wrap"><?= htmlspecialchars($caption, ENT_QUOTES, 'UTF-8') ?></p>
             <?php endif; ?>
         </div>
