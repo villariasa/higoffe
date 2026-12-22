@@ -310,20 +310,15 @@ class Conversation {
         if ($role === 'seller') {
             $sql = "SELECT COUNT(DISTINCT cv.conversation_id)
                     FROM conversations cv
-                    LEFT JOIN cafes c ON cv.cafe_id = c.cafe_id
                     LEFT JOIN messages slr ON slr.message_id = cv.seller_last_read_id
-                    LEFT JOIN messages clr ON clr.message_id = cv.customer_last_read_id
                     JOIN messages m ON m.conversation_id = cv.conversation_id
-                    WHERE ((cv.conversation_type = 'cafe' AND c.owner_user_id = :uid1
-                            AND (slr.message_id IS NULL OR (m.created_at, m.message_id) > (slr.created_at, slr.message_id)))
-                        OR (cv.conversation_type = 'peer' AND (
-                            (cv.customer_user_id = :uid2 AND (clr.message_id IS NULL OR (m.created_at, m.message_id) > (clr.created_at, clr.message_id)))
-                            OR (cv.peer_user_id = :uid3 AND (slr.message_id IS NULL OR (m.created_at, m.message_id) > (slr.created_at, slr.message_id)))
-                        )))
-                      AND m.sender_user_id != :uid4
+                    WHERE cv.assigned_seller_user_id = :uid1
+                      AND cv.status = 'active'
+                      AND (slr.message_id IS NULL OR (m.created_at, m.message_id) > (slr.created_at, slr.message_id))
+                      AND m.sender_user_id != :uid2
                       AND m.is_deleted = FALSE";
             $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([':uid1' => $user_id, ':uid2' => $user_id, ':uid3' => $user_id, ':uid4' => $user_id]);
+            $stmt->execute([':uid1' => $user_id, ':uid2' => $user_id]);
             return (int) $stmt->fetchColumn();
         }
 
