@@ -268,6 +268,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                     <!-- Continue with Google -->
                     <a href="/auth/google_login.php"
+                       data-google-oauth-popup
                        class="flex w-full items-center justify-center gap-2.5 rounded-full border border-stone-300 bg-white py-2.5 text-sm font-bold text-stone-700 shadow-sm hover:bg-cream active:scale-[0.99] transition">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
                             <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.2 0-.6-.1-1.1-.2-1.6H12z"/>
@@ -414,6 +415,21 @@ require_once __DIR__ . '/../includes/header.php';
             if (ext) ext.textContent = '+' + (c.extra_count || 1);
         });
     }, 6000);
+    document.querySelector('[data-google-oauth-popup]')?.addEventListener('click', (e) => {
+        const w = 500;
+        const h = 620;
+        const left = Math.round((window.screen.width - w) / 2);
+        const top = Math.round((window.screen.height - h) / 2);
+        const popup = window.open(
+            '/auth/google_login.php?popup=1',
+            'higoffe_google_oauth',
+            `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no,resizable=yes,scrollbars=yes`
+        );
+        if (popup) {
+            e.preventDefault();
+            popup.focus();
+        }
+    });
 })();
 
 // Footer Language Switcher + Privacy / Terms / Help Modals
@@ -559,6 +575,21 @@ require_once __DIR__ . '/../includes/header.php';
     document.getElementById('footer-modal-close')?.addEventListener('click', closeInfo);
     document.getElementById('footer-modal-ok')?.addEventListener('click', closeInfo);
     modal?.addEventListener('click', e => { if (e.target === modal) closeInfo(); });
+    document.querySelector('[data-google-oauth-popup]')?.addEventListener('click', (e) => {
+        const w = 500;
+        const h = 620;
+        const left = Math.round((window.screen.width - w) / 2);
+        const top = Math.round((window.screen.height - h) / 2);
+        const popup = window.open(
+            '/auth/google_login.php?popup=1',
+            'higoffe_google_oauth',
+            `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no,resizable=yes,scrollbars=yes`
+        );
+        if (popup) {
+            e.preventDefault();
+            popup.focus();
+        }
+    });
 })();
 </script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

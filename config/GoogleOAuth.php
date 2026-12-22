@@ -100,4 +100,24 @@ class GoogleOAuth {
         $data = json_decode($raw, true);
         return is_array($data) ? $data : null;
     }
+
+    /**
+     * Redirects to $url, closing the OAuth popup and navigating the opener if
+     * the flow was started in a popup window.
+     */
+    public static function finishRedirect(string $url): never {
+        $isPopup = !empty($_SESSION['google_oauth_popup']);
+        unset($_SESSION['google_oauth_popup']);
+        if ($isPopup) {
+            $jsonUrl = json_encode($url, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+            header('Content-Type: text/html; charset=UTF-8');
+            echo '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Signing in…</title></head><body><script>';
+            echo 'if (window.opener && !window.opener.closed) { window.opener.location.href = ' . $jsonUrl . '; window.close(); }';
+            echo ' else { window.location.replace(' . $jsonUrl . '); }';
+            echo '</script></body></html>';
+            exit;
+        }
+        header('Location: ' . $url);
+        exit;
+    }
 }

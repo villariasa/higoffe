@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../config/GoogleOAuth.php';
 require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../includes/icons.php';
 require_once __DIR__ . '/../includes/session_bootstrap.php';
@@ -42,8 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['full_name']  = $pending['full_name'];
         $_SESSION['avatar_url'] = $pending['avatar_url'] ?? '';
 
-        header('Location: ' . ($final_role === 'seller' ? '/cafes/profile.php' : '/feed/index.php'));
-        exit;
+        GoogleOAuth::finishRedirect($final_role === 'seller' ? '/cafes/profile.php' : '/feed/index.php');
     }
 }
 
