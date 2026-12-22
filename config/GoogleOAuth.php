@@ -28,7 +28,7 @@ class GoogleOAuth {
         if ($custom !== '') {
             return $custom;
         }
-        $appUrl = rtrim(getenv('APP_URL') ?: 'https://higoffe.onrender.com', '/');
+        $appUrl = rtrim(getenv('APP_URL') ?: 'https://higoffe-bwy1.onrender.com', '/');
         return $appUrl . '/auth/google_callback.php';
     }
 

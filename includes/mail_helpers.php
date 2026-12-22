@@ -9,7 +9,7 @@ function send_verification_email(PDO $pdo, User $userModel, int $user_id, string
     $expires_at = date('Y-m-d H:i:s', time() + 24 * 60 * 60);
     $userModel->setVerificationToken($user_id, $token, $expires_at);
 
-    $base_url = rtrim(getenv('APP_URL') ?: 'https://higoffe.onrender.com', '/');
+    $base_url = rtrim(getenv('APP_URL') ?: 'https://higoffe-bwy1.onrender.com', '/');
     $verify_url = $base_url . '/auth/verify.php?token=' . urlencode($token);
     $logo_url   = $base_url . '/assets/images/logo-nav.png';
 

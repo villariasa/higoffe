@@ -13,7 +13,7 @@ for the current high-level build status.
 - [ ] If your Supabase project already had `users` before email verification was added, run `migrations/001_add_email_verification.sql`
 - [ ] Copy `config/smtp_credentials.example.php` → `config/smtp_credentials.php`, fill in real SMTP details (Gmail requires an **App Password**, not your normal password — needs 2FA enabled first)
 - [ ] Confirm `config/smtp_credentials.php` is gitignored too
-- [ ] Set the `APP_URL` environment variable (e.g. `https://higoffe.onrender.com`, or `http://localhost:8000` locally) — verification emails use this, never the request's Host header (that header can be forged)
+- [ ] Set the `APP_URL` environment variable (e.g. `https://higoffe-bwy1.onrender.com`, or `http://localhost:8000` locally) — verification emails use this, never the request's Host header (that header can be forged)
 - [ ] Install PHP locally if you don't have it; run `php -l` on every file once before first use
 - [ ] Agree on hosting (Railway or Render — confirm `pdo_pgsql` extension is enabled, and that outbound SMTP ports 587/465 aren't blocked, before committing to a host)
 - [ ] Run `migrations/004_social_first_pivot.sql` (adds `posts.author_user_id`, makes `posts.cafe_id` nullable, adds `user_follows`) — required before using the feed at all

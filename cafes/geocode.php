@@ -12,7 +12,7 @@ function nominatimFetch(string $url): ?array {
     $ctx = stream_context_create([
         'http' => [
             'method'  => 'GET',
-            'header'  => "User-Agent: Higoffe/1.0 (https://higoffe.onrender.com)\r\nAccept: application/json\r\n",
+            'header'  => "User-Agent: Higoffe/1.0 (https://higoffe-bwy1.onrender.com)\r\nAccept: application/json\r\n",
             'timeout' => 8,
         ],
     ]);
